@@ -1,0 +1,423 @@
+diff --git a/.github/workflows/relay.yml b/.github/workflows/relay.yml
+index be1f191..e17c31f 100644
+--- a/.github/workflows/relay.yml
++++ b/.github/workflows/relay.yml
+@@ -30,6 +30,7 @@ on:
+     branches: [main]
+     paths:
+       - 'relay/**'
++      - 'site/content/templates.json'
+       - '.github/workflows/relay.yml'
+   workflow_dispatch:
+     inputs:
+diff --git a/relay/src/paid-templates.ts b/relay/src/paid-templates.ts
+index 03bacda..68de150 100644
+--- a/relay/src/paid-templates.ts
++++ b/relay/src/paid-templates.ts
+@@ -10,8 +10,9 @@
+  * документа (юридическая приёмка комплекта автоматикой не подтверждена).
+  *
+  * Правила безопасности:
+- *   1. Название, цена и имя файла берутся ТОЛЬКО из этого серверного списка
+- *      (цене и произвольным ссылкам из браузера не доверяем).
++ *   1. Название и имя файла берутся из проверенного серверного списка, цена —
++ *      из общего каталога по ID.
++ *      Цене и произвольным ссылкам из браузера не доверяем.
+  *   2. Для всех 64 позиций в уведомление Марии идёт прямая ссылка Google Drive
+  *      на редактируемый DOCX (DOCX_DRIVE_LINKS). Ссылка на PDF в фиксированном
+  *      коммите публичного GitHub (PAID_TEMPLATES_COMMIT) осталась только
+@@ -23,6 +24,7 @@
+  *   4. Обе ссылки (и Google Drive, и GitHub) предназначены только для Марии и
+  *      НИКОГДА не возвращаются покупателю в ответе /leads.
+  */
++import catalog from '../../site/content/templates.json' with { type: 'json' };
+ import type { TemplatePackage, TemplateRequest } from './validate.ts';
+ 
+ export const PAID_TEMPLATES_REPO = 'sledovatel61/kadry-pro';
+@@ -240,53 +242,63 @@ export const FULL_BUNDLE_OFFER = {
+   price: 3500,
+ } as const;
+ 
+-export const PAID_TEMPLATES: readonly PaidTemplateEntry[] = [
+-  { id: '02', title: 'Срочный трудовой договор', price: 500, filename: '02_Срочный_трудовой_договор.pdf' },
+-  { id: '03', title: 'Договор с материальной ответственностью', price: 500, filename: '03_Договор_с_мат_ответственностью.pdf' },
+-  { id: '04', title: 'Договор с иностранным гражданином', price: 500, filename: '04_Договор_с_иностранцем.pdf' },
+-  { id: '05', title: 'Договор с удалённым сотрудником', price: 500, filename: '05_Договор_с_удаленным.pdf' },
+-  { id: '06', title: 'Договор на 0,5 ставки', price: 500, filename: '06_Договор_0_5_ставки.pdf' },
+-  { id: '07', title: 'Договор с ненормированным рабочим днём', price: 500, filename: '07_Договор_ненормированный_день.pdf' },
+-  { id: '08', title: 'Договор с директором (генеральным директором)', price: 500, filename: '08_Договор_с_директором.pdf' },
+-  { id: '09', title: 'Договор с совместителем', price: 500, filename: '09_Договор_с_совместителем.pdf' },
+-  { id: '10', title: 'Сезонный трудовой договор', price: 500, filename: '10_Сезонный_трудовой_договор.pdf' },
+-  { id: '14', title: 'Приказ об увольнении за прогул', price: 500, filename: '14_Prikaz_ob_uvolnenii_za_progul.pdf' },
+-  { id: '15', title: 'Приказ о переводе на другую должность', price: 500, filename: '15_Prikaz_o_perevode_na_druguyu_dolzhnost.pdf' },
+-  { id: '16', title: 'Приказ о дисциплинарном взыскании', price: 500, filename: '16_Prikaz_o_disciplinarnom_vzyskanii.pdf' },
+-  { id: '18', title: 'Приказ об учебном отпуске', price: 500, filename: '18_Prikaz_o_uchebnom_otpuske.pdf' },
+-  { id: '20', title: 'Приказ о временном переводе', price: 500, filename: '20_Prikaz_o_vremennom_perevode.pdf' },
+-  { id: '21', title: 'Приказ о командировке', price: 500, filename: '21_Prikaz_o_komandirovke.pdf' },
+-  { id: '22', title: 'Приказ о присвоении разряда', price: 500, filename: '22_Prikaz_o_prisvoenii_razryada.pdf' },
+-  { id: '23', title: 'ПВТР — Правила внутреннего трудового распорядка', price: 500, filename: '23_ПВТР_Правила_внутреннего_трудового_распорядка.pdf' },
+-  { id: '24', title: 'Положение об оплате труда', price: 500, filename: '24_Положение_об_оплате_труда.pdf' },
+-  { id: '25', title: 'Положение о премировании', price: 500, filename: '25_Положение_о_премировании.pdf' },
+-  { id: '26', title: 'Положение об аттестации персонала', price: 500, filename: '26_Положение_об_аттестации_персонала.pdf' },
+-  { id: '28', title: 'Положение о персональных данных ФЗ-152', price: 500, filename: '28_Положение_о_персональных_данных_ФЗ-152.pdf' },
+-  { id: '30', title: 'Положение об охране труда', price: 500, filename: '30_Положение_об_охране_труда.pdf' },
+-  { id: '31', title: 'Положение о воинском учёте', price: 500, filename: '31_Положение_о_воинском_учете.pdf' },
+-  { id: '33', title: 'Должностная инструкция генерального директора', price: 500, filename: '33_Должностная_инструкция_генерального_директора.pdf' },
+-  { id: '34', title: 'Должностная инструкция бухгалтера', price: 500, filename: '34_Должностная_инструкция_бухгалтера.pdf' },
+-  { id: '35', title: 'Должностная инструкция менеджера по продажам', price: 500, filename: '35_Должностная_инструкция_менеджера_по_продажам.pdf' },
+-  { id: '36', title: 'Должностная инструкция администратора', price: 500, filename: '36_Должностная_инструкция_администратора.pdf' },
+-  { id: '38', title: 'Должностная инструкция кассира', price: 500, filename: '38_Должностная_инструкция_кассира.pdf' },
+-  { id: '39', title: 'Должностная инструкция охранника', price: 500, filename: '39_Должностная_инструкция_охранника.pdf' },
+-  { id: '41', title: 'Соглашение о материальной ответственности', price: 500, filename: '41_Соглашение_материальная_ответственность.pdf' },
+-  { id: '42', title: 'Соглашение о полной материальной ответственности', price: 500, filename: '42_Соглашение_полная_мат_ответственность.pdf' },
+-  { id: '44', title: 'Дополнительное соглашение к трудовому договору', price: 500, filename: '44_Дополнительное_соглашение_к_ТД.pdf' },
+-  { id: '45', title: 'Соглашение о расторжении трудового договора', price: 500, filename: '45_Соглашение_о_расторжении_ТД.pdf' },
+-  { id: '46', title: 'Соглашение об обучении и отработке', price: 500, filename: '46_Соглашение_об_обучении_и_отработке.pdf' },
+-  { id: '48', title: 'Соглашение о дистанционной работе', price: 500, filename: '48_Соглашение_о_дистанционной_работе.pdf' },
+-  { id: '52', title: 'Журнал материальной ответственности', price: 500, filename: '52_Журнал_материальной_ответственности.pdf' },
+-  { id: '53', title: 'Табель учёта рабочего времени', price: 500, filename: '53_Табель_учёта_рабочего_времени_Т12.pdf' },
+-  { id: '54', title: 'Внутренняя карточка работника', price: 500, filename: '54_Личная_карточка_работника_Т2.pdf' },
+-  { id: '55', title: 'Воинский учёт: какую форму применять', price: 500, filename: '55_Формы_воинского_учёта_4_6.pdf' },
+-  { id: '56', title: 'Контрольный лист СОУТ', price: 500, filename: '56_Карта_СОУТ_спецоценка.pdf' },
+-  { id: '59', title: 'Подготовка к проверке ГИТ', price: 500, filename: '59_Памятка_проверка_ГИТ.pdf' },
+-  { id: '60', title: 'Памятка ведения воинского учёта', price: 500, filename: '60_Памятка_воинский_учёт.pdf' },
+-  { id: '61', title: 'Как подготовить ПВТР', price: 500, filename: '61_Инструкция_ПВТР.pdf' },
+-  { id: '62', title: 'Как составить трудовой договор', price: 500, filename: '62_Инструкция_трудовой_договор.pdf' },
++const PAID_TEMPLATE_FILES: readonly Omit<PaidTemplateEntry, 'price'>[] = [
++  { id: '02', title: 'Срочный трудовой договор', filename: '02_Срочный_трудовой_договор.pdf' },
++  { id: '03', title: 'Договор с материальной ответственностью', filename: '03_Договор_с_мат_ответственностью.pdf' },
++  { id: '04', title: 'Договор с иностранным гражданином', filename: '04_Договор_с_иностранцем.pdf' },
++  { id: '05', title: 'Договор с удалённым сотрудником', filename: '05_Договор_с_удаленным.pdf' },
++  { id: '06', title: 'Договор на 0,5 ставки', filename: '06_Договор_0_5_ставки.pdf' },
++  { id: '07', title: 'Договор с ненормированным рабочим днём', filename: '07_Договор_ненормированный_день.pdf' },
++  { id: '08', title: 'Договор с директором (генеральным директором)', filename: '08_Договор_с_директором.pdf' },
++  { id: '09', title: 'Договор с совместителем', filename: '09_Договор_с_совместителем.pdf' },
++  { id: '10', title: 'Сезонный трудовой договор', filename: '10_Сезонный_трудовой_договор.pdf' },
++  { id: '14', title: 'Приказ об увольнении за прогул', filename: '14_Prikaz_ob_uvolnenii_za_progul.pdf' },
++  { id: '15', title: 'Приказ о переводе на другую должность', filename: '15_Prikaz_o_perevode_na_druguyu_dolzhnost.pdf' },
++  { id: '16', title: 'Приказ о дисциплинарном взыскании', filename: '16_Prikaz_o_disciplinarnom_vzyskanii.pdf' },
++  { id: '18', title: 'Приказ об учебном отпуске', filename: '18_Prikaz_o_uchebnom_otpuske.pdf' },
++  { id: '20', title: 'Приказ о временном переводе', filename: '20_Prikaz_o_vremennom_perevode.pdf' },
++  { id: '21', title: 'Приказ о командировке', filename: '21_Prikaz_o_komandirovke.pdf' },
++  { id: '22', title: 'Приказ о присвоении разряда', filename: '22_Prikaz_o_prisvoenii_razryada.pdf' },
++  { id: '23', title: 'ПВТР — Правила внутреннего трудового распорядка', filename: '23_ПВТР_Правила_внутреннего_трудового_распорядка.pdf' },
++  { id: '24', title: 'Положение об оплате труда', filename: '24_Положение_об_оплате_труда.pdf' },
++  { id: '25', title: 'Положение о премировании', filename: '25_Положение_о_премировании.pdf' },
++  { id: '26', title: 'Положение об аттестации персонала', filename: '26_Положение_об_аттестации_персонала.pdf' },
++  { id: '28', title: 'Положение о персональных данных ФЗ-152', filename: '28_Положение_о_персональных_данных_ФЗ-152.pdf' },
++  { id: '30', title: 'Положение об охране труда', filename: '30_Положение_об_охране_труда.pdf' },
++  { id: '31', title: 'Положение о воинском учёте', filename: '31_Положение_о_воинском_учете.pdf' },
++  { id: '33', title: 'Должностная инструкция генерального директора', filename: '33_Должностная_инструкция_генерального_директора.pdf' },
++  { id: '34', title: 'Должностная инструкция бухгалтера', filename: '34_Должностная_инструкция_бухгалтера.pdf' },
++  { id: '35', title: 'Должностная инструкция менеджера по продажам', filename: '35_Должностная_инструкция_менеджера_по_продажам.pdf' },
++  { id: '36', title: 'Должностная инструкция администратора', filename: '36_Должностная_инструкция_администратора.pdf' },
++  { id: '38', title: 'Должностная инструкция кассира', filename: '38_Должностная_инструкция_кассира.pdf' },
++  { id: '39', title: 'Должностная инструкция охранника', filename: '39_Должностная_инструкция_охранника.pdf' },
++  { id: '41', title: 'Соглашение о материальной ответственности', filename: '41_Соглашение_материальная_ответственность.pdf' },
++  { id: '42', title: 'Соглашение о полной материальной ответственности', filename: '42_Соглашение_полная_мат_ответственность.pdf' },
++  { id: '44', title: 'Дополнительное соглашение к трудовому договору', filename: '44_Дополнительное_соглашение_к_ТД.pdf' },
++  { id: '45', title: 'Соглашение о расторжении трудового договора', filename: '45_Соглашение_о_расторжении_ТД.pdf' },
++  { id: '46', title: 'Соглашение об обучении и отработке', filename: '46_Соглашение_об_обучении_и_отработке.pdf' },
++  { id: '48', title: 'Соглашение о дистанционной работе', filename: '48_Соглашение_о_дистанционной_работе.pdf' },
++  { id: '52', title: 'Журнал материальной ответственности', filename: '52_Журнал_материальной_ответственности.pdf' },
++  { id: '53', title: 'Табель учёта рабочего времени', filename: '53_Табель_учёта_рабочего_времени_Т12.pdf' },
++  { id: '54', title: 'Внутренняя карточка работника', filename: '54_Личная_карточка_работника_Т2.pdf' },
++  { id: '55', title: 'Воинский учёт: какую форму применять', filename: '55_Формы_воинского_учёта_4_6.pdf' },
++  { id: '56', title: 'Контрольный лист СОУТ', filename: '56_Карта_СОУТ_спецоценка.pdf' },
++  { id: '59', title: 'Подготовка к проверке ГИТ', filename: '59_Памятка_проверка_ГИТ.pdf' },
++  { id: '60', title: 'Памятка ведения воинского учёта', filename: '60_Памятка_воинский_учёт.pdf' },
++  { id: '61', title: 'Как подготовить ПВТР', filename: '61_Инструкция_ПВТР.pdf' },
++  { id: '62', title: 'Как составить трудовой договор', filename: '62_Инструкция_трудовой_договор.pdf' },
+ ];
+ 
++const paidPrices = new Map(catalog.items.filter((item) => !item.free).map((item) => [item.id, item.price]));
++
++export const PAID_TEMPLATES: readonly PaidTemplateEntry[] = PAID_TEMPLATE_FILES.map((entry) => {
++  const price = paidPrices.get(entry.id);
++  if (price === undefined || !Number.isSafeInteger(price) || price <= 0) {
++    throw new Error(`Некорректная цена платного шаблона № ${entry.id}`);
++  }
++  return { ...entry, price };
++});
++
+ export const PAID_TEMPLATES_BY_ID: ReadonlyMap<string, PaidTemplateEntry> = new Map(
+   PAID_TEMPLATES.map((entry) => [entry.id, entry]),
+ );
+diff --git a/relay/test/paid-templates.test.ts b/relay/test/paid-templates.test.ts
+index 1d2656f..890c105 100644
+--- a/relay/test/paid-templates.test.ts
++++ b/relay/test/paid-templates.test.ts
+@@ -3,7 +3,7 @@
+  *
+  * Проверяют:
+  *   - все 44 платных ID: сверка с site/content/templates.json и коммитом git,
+- *     верное название, серверная цена 500 ₽ и прямая ссылка на нужный PDF
++ *     верное название, серверная цена из каталога и прямая ссылка на нужный PDF
+  *     в ОБОИХ уведомлениях (Telegram и почта: text + html), отсутствие ссылки
+  *     в ответе покупателю;
+  *   - русские имена файлов (включая «ё» и дефисы): корректное RFC-3986 кодирование;
+@@ -114,7 +114,6 @@ test('серверный каталог платных шаблонов совп
+ 
+   const tmplPrices = sitePrices.groups.find((g) => g.id === 'templates');
+   assert.ok(tmplPrices);
+-  assert.equal(tmplPrices.items.find((i) => i.id === 'single')?.price, 500);
+   assert.equal(tmplPrices.items.find((i) => i.id === 'bundle-64')?.price, FULL_BUNDLE_OFFER.price);
+ 
+   /* Бесплатные ID не должны попадать в платный список. */
+@@ -170,7 +169,8 @@ test('серверный каталог платных шаблонов совп
+     const serverEntry = PAID_TEMPLATES_BY_ID.get(siteItem.id);
+     assert.ok(serverEntry, `отсутствует платный ID ${siteItem.id}`);
+     assert.equal(serverEntry.title, siteItem.name);
+-    assert.equal(serverEntry.price, 500);
++    assert.equal(siteItem.price, ['23', '24', '30'].includes(siteItem.id) ? 1000 : 500);
++    assert.equal(serverEntry.price, siteItem.price);
+     assert.equal(serverEntry.filename, siteItem.filename);
+     assert.ok(serverEntry.filename.startsWith(`${siteItem.id}_`), `префикс файла ${serverEntry.filename}`);
+     assert.ok(filesInCommit.has(serverEntry.filename), `в коммите нет файла ${serverEntry.filename}`);
+@@ -364,7 +364,10 @@ test('все 44 платных ID дают верное название, сер
+       assert.ok(!tgText.includes('Поддельное название из браузера'));
+       assert.ok(!tgText.includes('evil.example'));
+       assert.ok(tgText.includes(`ID: <code>${entry.id}</code>`), `Telegram должен содержать ID ${entry.id}`);
+-      assert.match(tgText, /Цена на сайте \(по каталогу\): <b>500\s*₽<\/b>/);
++      const siteItem = siteCatalog.items.find((item) => item.id === entry.id);
++      assert.ok(siteItem);
++      const expectedPrice = `${siteItem.price.toLocaleString('ru-RU')} ₽`;
++      assert.ok(tgText.includes(`Цена на сайте (по каталогу): <b>${expectedPrice}</b>`));
+       assert.doesNotMatch(tgText, /<b>1\s*₽<\/b>/);
+       assert.ok(tgText.includes('Алексей Смирнов'));
+       assert.ok(tgText.includes('+7 (961) 302-21-12'));
+@@ -397,7 +400,7 @@ test('все 44 платных ID дают верное название, сер
+         assert.ok(!content.includes('Поддельное название из браузера'));
+         assert.ok(!content.includes('evil.example'));
+         assert.ok(content.includes(`ID: ${entry.id}`));
+-        assert.match(content, /500\s*₽/);
++        assert.ok(content.includes(expectedPrice), `письмо должно содержать цену для ${entry.id}`);
+         assert.ok(content.includes('Алексей Смирнов'));
+         assert.ok(content.includes('+7 (961) 302-21-12'));
+         assert.ok(content.includes(clientBody.ticket));
+diff --git a/relay/tsconfig.json b/relay/tsconfig.json
+index e381bb2..d6b6c0d 100644
+--- a/relay/tsconfig.json
++++ b/relay/tsconfig.json
+@@ -3,6 +3,7 @@
+     "target": "ES2022",
+     "module": "ESNext",
+     "moduleResolution": "bundler",
++    "resolveJsonModule": true,
+     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+     "types": ["node"],
+     "allowImportingTsExtensions": true,
+diff --git a/shablony.html b/shablony.html
+index ac20362..b25dd51 100644
+--- a/shablony.html
++++ b/shablony.html
+@@ -52,11 +52,11 @@ Telegram @Mariya061 </a> <a href="https://max.ru/u/f9LHodD0cOLiuQ9EgyjlbHIJwJl6M
+ Посмотреть первую страницу
+ </button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="21" data-template-title="Приказ о командировке" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s22" class="template-tile" data-template-card data-category="Приказы" data-free="0" data-title="приказ о присвоении разряда присвоение квалификационного разряда/категории по итогам аттестации. профстандарты." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="22" data-preview-title="Приказ о присвоении разряда" data-src="/shablony/previews/22.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 22 «Приказ о присвоении разряда»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/22.jpg" alt="Предпросмотр первой страницы шаблона № 22 «Приказ о присвоении разряда»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 22</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>Приказы</span> <h3 data-astro-cid-dbmfp2yy>Приказ о присвоении разряда</h3> <p data-astro-cid-dbmfp2yy>Присвоение квалификационного разряда/категории по итогам аттестации. Профстандарты.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="22" data-preview-title="Приказ о присвоении разряда" data-src="/shablony/previews/22.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+-</button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="22" data-template-title="Приказ о присвоении разряда" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s23" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="пвтр — правила внутреннего трудового распорядка обязательный лна по ст. 189–190 тк рф. адаптируется под специфику компании." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="23" data-preview-title="ПВТР — Правила внутреннего трудового распорядка" data-src="/shablony/previews/23.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 23 «ПВТР — Правила внутреннего трудового распорядка»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/23.jpg" alt="Предпросмотр первой страницы шаблона № 23 «ПВТР — Правила внутреннего трудового распорядка»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 23</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>ПВТР — Правила внутреннего трудового распорядка</h3> <p data-astro-cid-dbmfp2yy>Обязательный ЛНА по ст. 189–190 ТК РФ. Адаптируется под специфику компании.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="23" data-preview-title="ПВТР — Правила внутреннего трудового распорядка" data-src="/shablony/previews/23.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
++</button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="22" data-template-title="Приказ о присвоении разряда" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s23" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="пвтр — правила внутреннего трудового распорядка обязательный лна по ст. 189–190 тк рф. адаптируется под специфику компании." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="23" data-preview-title="ПВТР — Правила внутреннего трудового распорядка" data-src="/shablony/previews/23.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="1000" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 23 «ПВТР — Правила внутреннего трудового распорядка»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/23.jpg" alt="Предпросмотр первой страницы шаблона № 23 «ПВТР — Правила внутреннего трудового распорядка»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>1 000 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 23</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>ПВТР — Правила внутреннего трудового распорядка</h3> <p data-astro-cid-dbmfp2yy>Обязательный ЛНА по ст. 189–190 ТК РФ. Адаптируется под специфику компании.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="23" data-preview-title="ПВТР — Правила внутреннего трудового распорядка" data-src="/shablony/previews/23.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="1000" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+-</button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="23" data-template-title="ПВТР — Правила внутреннего трудового распорядка" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s24" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение об оплате труда системы оплаты, надбавки, доплаты. строго индивидуально под каждую компанию. ст. 135 тк." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="24" data-preview-title="Положение об оплате труда" data-src="/shablony/previews/24.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 24 «Положение об оплате труда»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/24.jpg" alt="Предпросмотр первой страницы шаблона № 24 «Положение об оплате труда»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 24</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение об оплате труда</h3> <p data-astro-cid-dbmfp2yy>Системы оплаты, надбавки, доплаты. Строго индивидуально под каждую компанию. Ст. 135 ТК.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="24" data-preview-title="Положение об оплате труда" data-src="/shablony/previews/24.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
++</button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>1 000 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="23" data-template-title="ПВТР — Правила внутреннего трудового распорядка" data-template-price="1000" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s24" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение об оплате труда системы оплаты, надбавки, доплаты. строго индивидуально под каждую компанию. ст. 135 тк." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="24" data-preview-title="Положение об оплате труда" data-src="/shablony/previews/24.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="1000" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 24 «Положение об оплате труда»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/24.jpg" alt="Предпросмотр первой страницы шаблона № 24 «Положение об оплате труда»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>1 000 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 24</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение об оплате труда</h3> <p data-astro-cid-dbmfp2yy>Системы оплаты, надбавки, доплаты. Строго индивидуально под каждую компанию. Ст. 135 ТК.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="24" data-preview-title="Положение об оплате труда" data-src="/shablony/previews/24.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="1000" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+-</button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="24" data-template-title="Положение об оплате труда" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s25" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение о премировании kpi, показатели, условия выплаты, депремирование. строго индивидуальный документ." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="25" data-preview-title="Положение о премировании" data-src="/shablony/previews/25.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 25 «Положение о премировании»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/25.jpg" alt="Предпросмотр первой страницы шаблона № 25 «Положение о премировании»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 25</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение о премировании</h3> <p data-astro-cid-dbmfp2yy>KPI, показатели, условия выплаты, депремирование. Строго индивидуальный документ.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="25" data-preview-title="Положение о премировании" data-src="/shablony/previews/25.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
++</button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>1 000 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="24" data-template-title="Положение об оплате труда" data-template-price="1000" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s25" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение о премировании kpi, показатели, условия выплаты, депремирование. строго индивидуальный документ." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="25" data-preview-title="Положение о премировании" data-src="/shablony/previews/25.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 25 «Положение о премировании»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/25.jpg" alt="Предпросмотр первой страницы шаблона № 25 «Положение о премировании»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 25</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение о премировании</h3> <p data-astro-cid-dbmfp2yy>KPI, показатели, условия выплаты, депремирование. Строго индивидуальный документ.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="25" data-preview-title="Положение о премировании" data-src="/shablony/previews/25.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+ </button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="25" data-template-title="Положение о премировании" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s26" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение об аттестации персонала процедура, комиссия, критерии оценки. риски при нарушении — увольнение оспоримо." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="26" data-preview-title="Положение об аттестации персонала" data-src="/shablony/previews/26.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 26 «Положение об аттестации персонала»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/26.jpg" alt="Предпросмотр первой страницы шаблона № 26 «Положение об аттестации персонала»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 26</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение об аттестации персонала</h3> <p data-astro-cid-dbmfp2yy>Процедура, комиссия, критерии оценки. Риски при нарушении — увольнение оспоримо.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="26" data-preview-title="Положение об аттестации персонала" data-src="/shablony/previews/26.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+@@ -68,9 +68,9 @@ Telegram @Mariya061 </a> <a href="https://max.ru/u/f9LHodD0cOLiuQ9EgyjlbHIJwJl6M
+ </button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="28" data-template-title="Положение о персональных данных ФЗ-152" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s29" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="1" data-title="положение о командировках порядок направления, суточные, отчётность. ст. 166–168 тк рф, постановление 749." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="29" data-preview-title="Положение о командировках" data-src="/shablony/previews/29.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="0" data-preview-free="1" data-preview-docx="1" data-preview-docx-url="https://drive.google.com/uc?export=download&id=1TNIaTm9YrujQmvxSBAk22EPm0xY-Cevk" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 29 «Положение о командировках»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/29.jpg" alt="Предпросмотр первой страницы шаблона № 29 «Положение о командировках»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--free" data-astro-cid-dbmfp2yy>Бесплатно</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 29</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение о командировках</h3> <p data-astro-cid-dbmfp2yy>Порядок направления, суточные, отчётность. Ст. 166–168 ТК РФ, Постановление 749.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="29" data-preview-title="Положение о командировках" data-src="/shablony/previews/29.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="0" data-preview-free="1" data-preview-docx="1" data-preview-docx-url="https://drive.google.com/uc?export=download&id=1TNIaTm9YrujQmvxSBAk22EPm0xY-Cevk" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+ </button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy> <div class="template-tile__free-actions" data-astro-cid-dbmfp2yy> <a class="template-download template-download--docx" href="https://drive.google.com/uc?export=download&id=1TNIaTm9YrujQmvxSBAk22EPm0xY-Cevk" target="_blank" rel="noopener noreferrer" title="Скачать редактируемый DOCX (Google Drive)" data-astro-cid-dbmfp2yy>
+-Скачать DOCX <span aria-hidden="true" data-astro-cid-dbmfp2yy>↗</span> </a>  </div> </div> </div> </div> </article><article id="s30" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение об охране труда отраслевые нормы, инструктажи, соут. высокий риск при нарушении — до 200 000 ₽." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="30" data-preview-title="Положение об охране труда" data-src="/shablony/previews/30.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 30 «Положение об охране труда»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/30.jpg" alt="Предпросмотр первой страницы шаблона № 30 «Положение об охране труда»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 30</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение об охране труда</h3> <p data-astro-cid-dbmfp2yy>Отраслевые нормы, инструктажи, СОУТ. Высокий риск при нарушении — до 200 000 ₽.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="30" data-preview-title="Положение об охране труда" data-src="/shablony/previews/30.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
++Скачать DOCX <span aria-hidden="true" data-astro-cid-dbmfp2yy>↗</span> </a>  </div> </div> </div> </div> </article><article id="s30" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение об охране труда отраслевые нормы, инструктажи, соут. высокий риск при нарушении — до 200 000 ₽." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="30" data-preview-title="Положение об охране труда" data-src="/shablony/previews/30.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="1000" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 30 «Положение об охране труда»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/30.jpg" alt="Предпросмотр первой страницы шаблона № 30 «Положение об охране труда»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>1 000 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 30</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение об охране труда</h3> <p data-astro-cid-dbmfp2yy>Отраслевые нормы, инструктажи, СОУТ. Высокий риск при нарушении — до 200 000 ₽.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="30" data-preview-title="Положение об охране труда" data-src="/shablony/previews/30.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="1000" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+-</button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="30" data-template-title="Положение об охране труда" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s31" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение о воинском учёте актуально 2024–2026! обязанности работодателя, взаимодействие с военкоматом. штраф до 500 000 ₽." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="31" data-preview-title="Положение о воинском учёте" data-src="/shablony/previews/31.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 31 «Положение о воинском учёте»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/31.jpg" alt="Предпросмотр первой страницы шаблона № 31 «Положение о воинском учёте»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 31</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение о воинском учёте</h3> <p data-astro-cid-dbmfp2yy>Актуально 2024–2026! Обязанности работодателя, взаимодействие с военкоматом. Штраф до 500 000 ₽.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="31" data-preview-title="Положение о воинском учёте" data-src="/shablony/previews/31.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
++</button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>1 000 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="30" data-template-title="Положение об охране труда" data-template-price="1000" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s31" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="0" data-title="положение о воинском учёте актуально 2024–2026! обязанности работодателя, взаимодействие с военкоматом. штраф до 500 000 ₽." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="31" data-preview-title="Положение о воинском учёте" data-src="/shablony/previews/31.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 31 «Положение о воинском учёте»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/31.jpg" alt="Предпросмотр первой страницы шаблона № 31 «Положение о воинском учёте»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--paid" data-astro-cid-dbmfp2yy>500 ₽</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 31</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Положение о воинском учёте</h3> <p data-astro-cid-dbmfp2yy>Актуально 2024–2026! Обязанности работодателя, взаимодействие с военкоматом. Штраф до 500 000 ₽.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="31" data-preview-title="Положение о воинском учёте" data-src="/shablony/previews/31.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="500" data-preview-free="0" data-preview-docx="1" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+ </button> <div class="template-tile__footer" data-astro-cid-dbmfp2yy>  <span class="template-price" data-astro-cid-dbmfp2yy>500 ₽</span> <button type="button" class="template-request" data-open-template data-template-id="31" data-template-title="Положение о воинском учёте" data-template-price="500" data-template-package="single" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Оставить заявку</button>  </div> </div> </div> </article><article id="s32" class="template-tile" data-template-card data-category="ЛНА и положения" data-free="1" data-title="регламент кадрового делопроизводства порядок оформления, хранения и передачи кадровых документов. обязательный лна." data-astro-cid-dbmfp2yy> <div class="template-tile__visual" data-astro-cid-dbmfp2yy> <button type="button" class="template-tile__thumb-btn template-tile__thumb-btn--hd" data-open-preview data-preview-id="32" data-preview-title="Регламент кадрового делопроизводства" data-src="/shablony/previews/32.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="0" data-preview-free="1" data-preview-docx="1" data-preview-docx-url="https://drive.google.com/uc?export=download&id=1L5lTo2x98SmLFEyZ-K-5ZRAc_nNpNVT3" aria-haspopup="dialog" aria-label="Посмотреть первую страницу шаблона № 32 «Регламент кадрового делопроизводства»" data-astro-cid-dbmfp2yy> <img src="/shablony/previews/32.jpg" alt="Предпросмотр первой страницы шаблона № 32 «Регламент кадрового делопроизводства»" loading="lazy" decoding="async" width="1080" height="1528" data-astro-cid-dbmfp2yy> <span class="template-tile__zoom-pill" aria-hidden="true" data-astro-cid-dbmfp2yy>Предпросмотр</span> </button> <span class="template-badge template-badge--free" data-astro-cid-dbmfp2yy>Бесплатно</span> <span class="template-tile__number" data-astro-cid-dbmfp2yy>№ 32</span> </div> <div class="template-tile__content" data-astro-cid-dbmfp2yy> <span class="template-tile__category" data-astro-cid-dbmfp2yy>ЛНА и положения</span> <h3 data-astro-cid-dbmfp2yy>Регламент кадрового делопроизводства</h3> <p data-astro-cid-dbmfp2yy>Порядок оформления, хранения и передачи кадровых документов. Обязательный ЛНА.</p> <div class="template-tile__actions" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview-btn" data-open-preview data-preview-id="32" data-preview-title="Регламент кадрового делопроизводства" data-src="/shablony/previews/32.jpg" data-preview-width="1080" data-preview-height="1528" data-preview-price="0" data-preview-free="1" data-preview-docx="1" data-preview-docx-url="https://drive.google.com/uc?export=download&id=1L5lTo2x98SmLFEyZ-K-5ZRAc_nNpNVT3" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>
+ Посмотреть первую страницу
+@@ -153,8 +153,8 @@ Telegram @Mariya061 </a> <a href="https://max.ru/u/f9LHodD0cOLiuQ9EgyjlbHIJwJl6M
+ Скачать DOCX <span aria-hidden="true" data-astro-cid-dbmfp2yy>↗</span> </a>  </div> </div> </div> </div> </article> </div> <div class="template-empty" id="template-empty" hidden data-astro-cid-dbmfp2yy> <p data-astro-cid-dbmfp2yy>По этому запросу документы не найдены. Попробуйте изменить слова поиска или сбросить фильтры.</p> <button type="button" class="template-reset" id="template-reset" data-astro-cid-dbmfp2yy>Сбросить фильтры</button> </div> </section> <section class="templates-assurance" data-astro-cid-dbmfp2yy><span class="templates-assurance__mark" data-astro-cid-dbmfp2yy>✓</span><div data-astro-cid-dbmfp2yy><h2 data-astro-cid-dbmfp2yy>Без скрытой раздачи платных файлов</h2><p data-astro-cid-dbmfp2yy>Платные документы отправляются Марией лично после согласования реквизитов и подтверждения оплаты. Выберите нужную карточку и нажмите «Оставить заявку» или закажите весь набор целиком — никаких ненастроенных платёжных кнопок на сайте.</p></div><div class="templates-assurance__actions" data-astro-cid-dbmfp2yy><button type="button" class="template-bundle-btn" data-open-template data-template-title="Полный набор из 64 шаблонов" data-template-price="3500" data-template-package="full" aria-haspopup="dialog" data-astro-cid-dbmfp2yy>Весь набор · 3 500 ₽</button><a href="/contact.html?service=templates" data-astro-cid-dbmfp2yy>Задать вопрос</a></div></section> <dialog id="template-preview-modal" class="template-preview-modal" aria-labelledby="template-preview-title" data-astro-cid-dbmfp2yy> <div class="template-preview__panel" data-astro-cid-dbmfp2yy> <div class="template-preview__header" data-astro-cid-dbmfp2yy> <div class="template-preview__heading" data-astro-cid-dbmfp2yy> <span class="template-preview__badge" data-preview-modal-badge data-astro-cid-dbmfp2yy>№ 01 · Бесплатно</span> <h2 id="template-preview-title" class="template-preview__title" data-preview-modal-title data-astro-cid-dbmfp2yy>Трудовой договор бессрочный</h2> </div> <div class="template-preview__controls" data-astro-cid-dbmfp2yy> <button type="button" class="template-preview__zoom" data-preview-zoom aria-pressed="false" data-astro-cid-dbmfp2yy>Крупнее для чтения +</button> <button type="button" class="template-preview__close" data-close-preview aria-label="Закрыть предпросмотр" data-astro-cid-dbmfp2yy>✕</button> </div> </div> <div class="template-preview__viewport" data-preview-viewport data-astro-cid-dbmfp2yy> <img class="template-preview__img" data-preview-modal-img src="/shablony/previews/01.jpg" alt="Первая страница шаблона № 01 «Трудовой договор бессрочный»" width="1080" height="1528" loading="lazy" decoding="async" data-astro-cid-dbmfp2yy> </div> <div class="template-preview__footer" data-astro-cid-dbmfp2yy> <p class="template-preview__caption" data-preview-modal-caption data-astro-cid-dbmfp2yy>
+ Первая страница шаблона. В открытой сборке DOCX нет: после заявки Мария свяжется с вами и пришлёт редактируемый DOCX вручную.
+ </p> <div class="template-preview__actions" data-astro-cid-dbmfp2yy> <a class="template-preview__download" data-preview-download href="https://drive.google.com/uc?export=download&id=1kJOeCWe6MjMgFuq1dGzuOXVzKy0t7hPR" target="_blank" rel="noopener noreferrer" hidden data-astro-cid-dbmfp2yy> <span data-preview-download-label data-astro-cid-dbmfp2yy>Скачать DOCX</span> <span aria-hidden="true" data-astro-cid-dbmfp2yy>↗</span> </a> <button type="button" class="template-request template-preview__order" data-preview-order data-astro-cid-dbmfp2yy>
+-Оставить заявку · 500 ₽
+-</button> </div> </div> </div> </dialog> <dialog id="template-lead-modal" class="template-modal" aria-labelledby="template-modal-title" data-astro-cid-dbmfp2yy> <div class="template-modal__body" data-astro-cid-dbmfp2yy> <button type="button" class="template-modal__close" data-close-template aria-label="Закрыть окно" data-astro-cid-dbmfp2yy>✕</button> <div class="template-modal__summary" data-astro-cid-dbmfp2yy> <span class="template-modal__badge" data-template-modal-badge data-astro-cid-dbmfp2yy>Платный шаблон</span> <span class="template-modal__price" data-template-modal-price data-astro-cid-dbmfp2yy>500 ₽</span> </div> <h2 id="template-modal-title" class="template-modal__title" data-template-modal-doc data-astro-cid-dbmfp2yy>Заявка на шаблон</h2> <p class="template-modal__lead" data-astro-cid-dbmfp2yy>
++Оставить заявку
++</button> </div> </div> </div> </dialog> <dialog id="template-lead-modal" class="template-modal" aria-labelledby="template-modal-title" data-astro-cid-dbmfp2yy> <div class="template-modal__body" data-astro-cid-dbmfp2yy> <button type="button" class="template-modal__close" data-close-template aria-label="Закрыть окно" data-astro-cid-dbmfp2yy>✕</button> <div class="template-modal__summary" data-astro-cid-dbmfp2yy> <span class="template-modal__badge" data-template-modal-badge data-astro-cid-dbmfp2yy>Платный шаблон</span> <span class="template-modal__price" data-template-modal-price data-astro-cid-dbmfp2yy></span> </div> <h2 id="template-modal-title" class="template-modal__title" data-template-modal-doc data-astro-cid-dbmfp2yy>Заявка на шаблон</h2> <p class="template-modal__lead" data-astro-cid-dbmfp2yy>
+ Оплата на сайте пока не проводится: Мария получит заявку, свяжется с вами,
+         согласует оплату и отправит готовый документ вручную.
+ </p> <form id="template-lead-form" class="template-modal__form" data-lead-form data-lead-kind="template" data-page="shablony" data-consent-version="2026-11-21" novalidate data-astro-cid-dbmfp2yy> <div class="form-group" data-astro-cid-dbmfp2yy> <label class="form-label" for="template-lead-name" data-astro-cid-dbmfp2yy>Ваше имя *</label> <input id="template-lead-name" class="form-input" type="text" name="name" autocomplete="name" maxlength="60" placeholder="Иван Иванов" required data-astro-cid-dbmfp2yy> <span class="form-error" data-error="name" hidden data-astro-cid-dbmfp2yy></span> </div> <div class="form-group" data-astro-cid-dbmfp2yy> <label class="form-label" for="template-lead-phone" data-astro-cid-dbmfp2yy>Телефон *</label> <input id="template-lead-phone" class="form-input" type="tel" name="phone" data-mask="phone" autocomplete="tel" inputmode="tel" placeholder="+7 (___) ___-__-__" required data-astro-cid-dbmfp2yy> <span class="form-error" data-error="phone" hidden data-astro-cid-dbmfp2yy></span> </div> <div class="template-modal__row" data-astro-cid-dbmfp2yy> <div class="form-group" data-astro-cid-dbmfp2yy> <label class="form-label" for="template-lead-method" data-astro-cid-dbmfp2yy>Как удобнее связаться</label> <select id="template-lead-method" class="form-input" name="contact_method" data-astro-cid-dbmfp2yy> <option value="telegram" data-astro-cid-dbmfp2yy>Написать в Telegram</option> <option value="whatsapp" data-astro-cid-dbmfp2yy>Написать в WhatsApp</option> <option value="max" data-astro-cid-dbmfp2yy>Написать в MAX</option> <option value="call" data-astro-cid-dbmfp2yy>Позвонить по телефону</option> </select> </div> <div class="form-group" data-astro-cid-dbmfp2yy> <label class="form-label" for="template-lead-email" data-astro-cid-dbmfp2yy>Почта для файла <span class="template-modal__opt" data-template-email-opt data-astro-cid-dbmfp2yy>(по желанию)</span></label> <input id="template-lead-email" class="form-input" type="email" name="email" autocomplete="email" inputmode="email" maxlength="120" placeholder="name@example.ru" data-astro-cid-dbmfp2yy> <span class="form-error" data-error="email" hidden data-astro-cid-dbmfp2yy></span> </div> </div> <div class="form-group" data-astro-cid-dbmfp2yy> <label class="form-label" for="template-lead-comment" data-astro-cid-dbmfp2yy>Комментарий <span class="template-modal__opt" data-astro-cid-dbmfp2yy>(необязательно)</span></label> <textarea id="template-lead-comment" class="form-textarea" name="comment" rows="2" maxlength="2000" placeholder="Например: пришлите в Telegram, ООО на УСН" data-astro-cid-dbmfp2yy></textarea> </div> <!-- Офскрин-ловушка (как в QuickLeadForm): не теряет заявку, если мобильное автозаполнение впишет организацию --> <input type="text" name="company_website" class="quick-lead-hp" tabindex="-1" autocomplete="off" aria-hidden="true" data-astro-cid-dbmfp2yy> <label class="form-checkbox template-modal__consent" data-astro-cid-dbmfp2yy> <input type="checkbox" name="consent" required data-astro-cid-dbmfp2yy> <span data-astro-cid-dbmfp2yy>
+diff --git a/site/content/prices.json b/site/content/prices.json
+index d258593..10cf897 100644
+--- a/site/content/prices.json
++++ b/site/content/prices.json
+@@ -63,7 +63,6 @@
+       {"id":"hour","name":"Консультация по трудовому спору","price":3000,"unit":"за час","note":"Первые 10 минут — бесплатно"}
+     ]},
+     {"id":"templates","title":"Кадровые шаблоны","items":[
+-      {"id":"single","name":"Один платный шаблон","price":500,"unit":"за документ"},
+       {"id":"bundle-64","name":"Полный набор из 64 шаблонов","price":3500,"note":"20 бесплатных и 44 платных; доступ к платным файлам выдаётся после подтверждения оплаты"}
+     ]}
+   ]
+diff --git a/site/content/templates.json b/site/content/templates.json
+index 1d1f3c8..ba8d96c 100644
+--- a/site/content/templates.json
++++ b/site/content/templates.json
+@@ -6,7 +6,6 @@
+     "price": 0,
+     "file": "/shablony/free-bundle-20.zip"
+   },
+-  "paid_single_price": 500,
+   "items": [
+     {
+       "id": "01",
+@@ -323,7 +322,7 @@
+       "description": "Обязательный ЛНА по ст. 189–190 ТК РФ. Адаптируется под специфику компании.",
+       "filename": "23_ПВТР_Правила_внутреннего_трудового_распорядка.pdf",
+       "free": false,
+-      "price": 500,
++        "price": 1000,
+       "preview": "/shablony/previews/23.jpg",
+       "icon": "📚",
+       "file": null,
+@@ -337,7 +336,7 @@
+       "description": "Системы оплаты, надбавки, доплаты. Строго индивидуально под каждую компанию. Ст. 135 ТК.",
+       "filename": "24_Положение_об_оплате_труда.pdf",
+       "free": false,
+-      "price": 500,
++        "price": 1000,
+       "preview": "/shablony/previews/24.jpg",
+       "icon": "📚",
+       "file": null,
+@@ -421,7 +420,7 @@
+       "description": "Отраслевые нормы, инструктажи, СОУТ. Высокий риск при нарушении — до 200 000 ₽.",
+       "filename": "30_Положение_об_охране_труда.pdf",
+       "free": false,
+-      "price": 500,
++        "price": 1000,
+       "preview": "/shablony/previews/30.jpg",
+       "icon": "📚",
+       "file": null,
+diff --git a/site/content/templates.schema.json b/site/content/templates.schema.json
+index c759723..655686b 100644
+--- a/site/content/templates.schema.json
++++ b/site/content/templates.schema.json
+@@ -4,10 +4,9 @@
+   "title": "Kadry-Pro template catalog",
+   "type": "object",
+   "additionalProperties": false,
+-  "required": ["schema_version", "bundle", "paid_single_price", "items"],
++  "required": ["schema_version", "bundle", "items"],
+   "properties": {
+     "schema_version": { "const": 1 },
+-    "paid_single_price": { "const": 500 },
+     "bundle": { "type": "object", "required": ["id", "name", "price", "file"], "properties": { "id": { "const": "free-20" }, "name": { "type": "string" }, "price": { "const": 0 }, "file": { "const": "/shablony/free-bundle-20.zip" } } },
+     "items": { "type": "array", "minItems": 64, "maxItems": 64, "items": { "type": "object", "required": ["id", "name", "category", "description", "access", "free", "price", "preview"], "properties": { "id": { "type": "string", "pattern": "^\\d{2}$" }, "name": { "type": "string", "minLength": 1 }, "category": { "type": "string", "minLength": 1 }, "description": { "type": "string" }, "free": { "type": "boolean" }, "access": { "enum": ["free", "paid"] }, "price": { "type": "integer", "minimum": 0 }, "file": { "type": ["string", "null"] }, "preview": { "type": ["string", "null"] } } } }
+   }
+diff --git a/site/scripts/check-templates.mjs b/site/scripts/check-templates.mjs
+index 5d4d927..c399458 100644
+--- a/site/scripts/check-templates.mjs
++++ b/site/scripts/check-templates.mjs
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env node
+ import { readFileSync, readdirSync, existsSync } from 'node:fs';
+-import { resolve, join } from 'node:path';
++import { resolve, join, sep } from 'node:path';
+ import { execFileSync } from 'node:child_process';
+ import { fileURLToPath } from 'node:url';
+ 
+@@ -28,7 +28,8 @@ export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public
+         }
+       }
+     } else {
+-      if (item.price !== 500 || item.file !== null || !item.preview?.startsWith('/shablony/previews/')) errors.push(`${item.id}: платная позиция не должна иметь ссылку на полный файл`);
++      if (!Number.isSafeInteger(item.price) || item.price <= 0) errors.push(`${item.id}: цена платной позиции должна быть положительным целым числом`);
++      if (item.file !== null || !item.preview?.startsWith('/shablony/previews/')) errors.push(`${item.id}: платная позиция не должна иметь ссылку на полный файл`);
+       else if (!existsSync(join(publicRoot, item.preview.replace(/^\//, '')))) errors.push(`${item.id}: водяное превью не найдено`);
+     }
+   }
+@@ -46,7 +47,7 @@ export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public
+   }
+   if (docFiles.length > 0) errors.push(`в публичной сборке запрещены исходные файлы Word (.doc/.docx), найдено: ${docFiles.length}`);
+   if (pdfs.length !== 20) errors.push(`в публичной папке должно быть ровно 20 PDF, найдено ${pdfs.length}`);
+-  if (pdfs.some((file) => !file.startsWith(join(assetRoot, 'free') + '/'))) errors.push('PDF должен лежать только в каталоге free');
++  if (pdfs.some((file) => !file.startsWith(join(assetRoot, 'free') + sep))) errors.push('PDF должен лежать только в каталоге free');
+   const zip = join(assetRoot, 'free-bundle-20.zip');
+   if (!existsSync(zip)) errors.push('нет архива free-bundle-20.zip');
+   else {
+diff --git a/site/src/pages/shablony.astro b/site/src/pages/shablony.astro
+index bd71d58..89f3eba 100644
+--- a/site/src/pages/shablony.astro
++++ b/site/src/pages/shablony.astro
+@@ -289,7 +289,7 @@ const itemListJsonLd = {
+             <span data-preview-download-label>Скачать DOCX</span> <span aria-hidden="true">↗</span>
+           </a>
+           <button type="button" class="template-request template-preview__order" data-preview-order>
+-            Оставить заявку · 500 ₽
++            Оставить заявку
+           </button>
+         </div>
+       </div>
+@@ -301,7 +301,7 @@ const itemListJsonLd = {
+       <button type="button" class="template-modal__close" data-close-template aria-label="Закрыть окно">✕</button>
+       <div class="template-modal__summary">
+         <span class="template-modal__badge" data-template-modal-badge>Платный шаблон</span>
+-        <span class="template-modal__price" data-template-modal-price>500 ₽</span>
++        <span class="template-modal__price" data-template-modal-price></span>
+       </div>
+       <h2 id="template-modal-title" class="template-modal__title" data-template-modal-doc>Заявка на шаблон</h2>
+       <p class="template-modal__lead">
+diff --git a/site/tests/paid-templates-ui.test.ts b/site/tests/paid-templates-ui.test.ts
+index c238b6e..9d13e25 100644
+--- a/site/tests/paid-templates-ui.test.ts
++++ b/site/tests/paid-templates-ui.test.ts
+@@ -85,6 +85,38 @@ function readShablonyCss(): string {
+     .join('\n');
+ }
+ 
++test('только №23, №24 и №30 стоят 1 000 ₽ в карточке, превью и форме заявки', () => {
++  const { doc, cleanup } = mountShablonyDom();
++  try {
++    for (const item of catalog.items) {
++      const card = doc.querySelector(`#s${item.id}`)!;
++      const button = card.querySelector<HTMLButtonElement>('[data-open-template]');
++      if (item.free) {
++        assert.equal(item.price, 0);
++        assert.equal(button, null);
++        continue;
++      }
++      const expected = ['23', '24', '30'].includes(item.id) ? 1000 : 500;
++      const label = `${expected.toLocaleString('ru-RU')} ₽`;
++      assert.equal(item.price, expected, item.id);
++      assert.equal(card.querySelector('.template-price')?.textContent?.trim(), label, item.id);
++      assert.equal(button?.dataset.templatePrice, String(expected), item.id);
++      card.querySelector<HTMLButtonElement>('[data-open-preview]')!.click();
++      const order = doc.querySelector<HTMLButtonElement>('[data-preview-order]')!;
++      assert.equal(order.textContent, `Оставить заявку · ${label}`, item.id);
++      order.click();
++      assert.equal(doc.querySelector('[data-template-modal-price]')?.textContent, label, item.id);
++      const form = doc.querySelector<HTMLFormElement>('#template-lead-form')!;
++      const selected = JSON.parse(form.dataset.template ?? '{}');
++      assert.equal(selected.id, item.id);
++      assert.equal(selected.price, expected);
++      doc.querySelector<HTMLButtonElement>('[data-close-template]')!.click();
++    }
++  } finally {
++    cleanup();
++  }
++});
++
+ function mountShablonyDom() {
+   const html = readFileSync(builtShablonyPath, 'utf8');
+   const dom = new JSDOM(html, { url: 'https://kadry-pro.ru/shablony.html' });
+@@ -142,7 +174,7 @@ test('на собранной /shablony.html у всех 44 платных ка
+       assert.ok(btn, `нет кнопки заявки на платной карточке ${item.id}`);
+       assert.equal(btn.dataset.templateId, item.id);
+       assert.equal(btn.dataset.templateTitle, item.name);
+-      assert.equal(btn.dataset.templatePrice, '500');
++      assert.equal(btn.dataset.templatePrice, String(item.price));
+       assert.equal(btn.dataset.templatePackage, 'single');
+       assert.equal(card.querySelector('a[download]'), null, 'у платной карточки не должно быть ссылки download');
+     }
