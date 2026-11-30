@@ -85,6 +85,38 @@ function readShablonyCss(): string {
     .join('\n');
 }
 
+test('только №23, №24 и №30 стоят 1 000 ₽ в карточке, превью и форме заявки', () => {
+  const { doc, cleanup } = mountShablonyDom();
+  try {
+    for (const item of catalog.items) {
+      const card = doc.querySelector(`#s${item.id}`)!;
+      const button = card.querySelector<HTMLButtonElement>('[data-open-template]');
+      if (item.free) {
+        assert.equal(item.price, 0);
+        assert.equal(button, null);
+        continue;
+      }
+      const expected = ['23', '24', '30'].includes(item.id) ? 1000 : 500;
+      const label = `${expected.toLocaleString('ru-RU')} ₽`;
+      assert.equal(item.price, expected, item.id);
+      assert.equal(card.querySelector('.template-price')?.textContent?.trim(), label, item.id);
+      assert.equal(button?.dataset.templatePrice, String(expected), item.id);
+      card.querySelector<HTMLButtonElement>('[data-open-preview]')!.click();
+      const order = doc.querySelector<HTMLButtonElement>('[data-preview-order]')!;
+      assert.equal(order.textContent, `Оставить заявку · ${label}`, item.id);
+      order.click();
+      assert.equal(doc.querySelector('[data-template-modal-price]')?.textContent, label, item.id);
+      const form = doc.querySelector<HTMLFormElement>('#template-lead-form')!;
+      const selected = JSON.parse(form.dataset.template ?? '{}');
+      assert.equal(selected.id, item.id);
+      assert.equal(selected.price, expected);
+      doc.querySelector<HTMLButtonElement>('[data-close-template]')!.click();
+    }
+  } finally {
+    cleanup();
+  }
+});
+
 function mountShablonyDom() {
   const html = readFileSync(builtShablonyPath, 'utf8');
   const dom = new JSDOM(html, { url: 'https://kadry-pro.ru/shablony.html' });
@@ -142,7 +174,7 @@ test('на собранной /shablony.html у всех 44 платных ка�
       assert.ok(btn, `нет кнопки заявки на платной карточке ${item.id}`);
       assert.equal(btn.dataset.templateId, item.id);
       assert.equal(btn.dataset.templateTitle, item.name);
-      assert.equal(btn.dataset.templatePrice, '500');
+      assert.equal(btn.dataset.templatePrice, String(item.price));
       assert.equal(btn.dataset.templatePackage, 'single');
       assert.equal(card.querySelector('a[download]'), null, 'у платной карточки не должно быть ссылки download');
     }

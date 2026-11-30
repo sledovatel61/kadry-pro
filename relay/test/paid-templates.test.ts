@@ -3,7 +3,7 @@
  *
  * Проверяют:
  *   - все 44 платных ID: сверка с site/content/templates.json и коммитом git,
- *     верное название, серверная цена 500 ₽ и прямая ссылка на нужный PDF
+ *     верное название, серверная цена из каталога и прямая ссылка на нужный PDF
  *     в ОБОИХ уведомлениях (Telegram и почта: text + html), отсутствие ссылки
  *     в ответе покупателю;
  *   - русские имена файлов (включая «ё» и дефисы): корректное RFC-3986 кодирование;
@@ -114,7 +114,6 @@ test('серверный каталог платных шаблонов совп
 
   const tmplPrices = sitePrices.groups.find((g) => g.id === 'templates');
   assert.ok(tmplPrices);
-  assert.equal(tmplPrices.items.find((i) => i.id === 'single')?.price, 500);
   assert.equal(tmplPrices.items.find((i) => i.id === 'bundle-64')?.price, FULL_BUNDLE_OFFER.price);
 
   /* Бесплатные ID не должны попадать в платный список. */
@@ -170,7 +169,8 @@ test('серверный каталог платных шаблонов совп
     const serverEntry = PAID_TEMPLATES_BY_ID.get(siteItem.id);
     assert.ok(serverEntry, `отсутствует платный ID ${siteItem.id}`);
     assert.equal(serverEntry.title, siteItem.name);
-    assert.equal(serverEntry.price, 500);
+    assert.equal(siteItem.price, ['23', '24', '30'].includes(siteItem.id) ? 1000 : 500);
+    assert.equal(serverEntry.price, siteItem.price);
     assert.equal(serverEntry.filename, siteItem.filename);
     assert.ok(serverEntry.filename.startsWith(`${siteItem.id}_`), `префикс файла ${serverEntry.filename}`);
     assert.ok(filesInCommit.has(serverEntry.filename), `в коммите нет файла ${serverEntry.filename}`);
@@ -364,7 +364,10 @@ test('все 44 платных ID дают верное название, сер
       assert.ok(!tgText.includes('Поддельное название из браузера'));
       assert.ok(!tgText.includes('evil.example'));
       assert.ok(tgText.includes(`ID: <code>${entry.id}</code>`), `Telegram должен содержать ID ${entry.id}`);
-      assert.match(tgText, /Цена на сайте \(по каталогу\): <b>500\s*₽<\/b>/);
+      const siteItem = siteCatalog.items.find((item) => item.id === entry.id);
+      assert.ok(siteItem);
+      const expectedPrice = `${siteItem.price.toLocaleString('ru-RU')} ₽`;
+      assert.ok(tgText.includes(`Цена на сайте (по каталогу): <b>${expectedPrice}</b>`));
       assert.doesNotMatch(tgText, /<b>1\s*₽<\/b>/);
       assert.ok(tgText.includes('Алексей Смирнов'));
       assert.ok(tgText.includes('+7 (961) 302-21-12'));
@@ -397,7 +400,7 @@ test('все 44 платных ID дают верное название, сер
         assert.ok(!content.includes('Поддельное название из браузера'));
         assert.ok(!content.includes('evil.example'));
         assert.ok(content.includes(`ID: ${entry.id}`));
-        assert.match(content, /500\s*₽/);
+        assert.ok(content.includes(expectedPrice), `письмо должно содержать цену для ${entry.id}`);
         assert.ok(content.includes('Алексей Смирнов'));
         assert.ok(content.includes('+7 (961) 302-21-12'));
         assert.ok(content.includes(clientBody.ticket));
