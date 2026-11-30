@@ -8,6 +8,7 @@
 import type { LeadPayload, TemplatePackage } from './validate.ts';
 import type { ReviewPayload } from './reviews-validate.ts';
 import { resolveTemplateNotice, templateHandoffNote } from './paid-templates.ts';
+import { serviceLabel } from './service-labels.ts';
 
 const esc = (s: string): string =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -124,13 +125,18 @@ export function composeTelegram(lead: LeadPayload, ticket: string, opts: Compose
     ].join('');
   }
 
+  /* Код услуги переводим в название тем же словарём, что и письмо:
+     «subscription_business» → «Абонентское обслуживание — тариф «Бизнес»».
+     В самом запросе код остаётся техническим — контракт /leads не меняется. */
+  const service = serviceLabel(lead.service);
+
   return [
     lead.kind === 'subscribe' ? '✉️ <b>Заявка из статьи</b>' : '💬 <b>Заявка с сайта</b>',
     warn,
     ...common,
     lead.company ? `\nКомпания: ${esc(lead.company)}` : '',
     lead.email ? `\nПочта: ${esc(lead.email)}` : '',
-    lead.service ? `\nУслуга: ${esc(lead.service)}` : '',
+    service ? `\nУслуга: ${esc(service)}` : '',
     lead.message ? `\nСообщение: ${esc(lead.message)}` : '',
     page,
     consent,
