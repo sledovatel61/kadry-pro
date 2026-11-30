@@ -67,6 +67,24 @@ function readBuiltAsset(href: string): string {
   assert.fail(`не найден файл сборки «${href}»: ни в site/pages-dist, ни в корне репозитория`);
 }
 
+/**
+ * CSS собранной страницы: все `<link rel="stylesheet">` из разметки, найденные
+ * относительно каталога сборки, а затем корня репозитория.
+ *
+ * Раньше этот код был скопирован в двух тестах и искал файлы только от корня —
+ * при работе с `site/pages-dist` стили не находились, и тесты падали на пустой
+ * строке, хотя вёрстка была в порядке.
+ */
+function readShablonyCss(): string {
+  const hrefs = [...readFileSync(builtShablonyPath, 'utf8').matchAll(/<link[^>]+href="([^"]+\.css)"/g)]
+    .map((match) => match[1].replace(/^\//, ''));
+  return hrefs
+    .map((rel) => [resolve(SITE_DIR, 'pages-dist', rel), resolve(REPO_ROOT, rel)].find((file) => existsSync(file)))
+    .filter((file): file is string => Boolean(file))
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+}
+
 function mountShablonyDom() {
   const html = readFileSync(builtShablonyPath, 'utf8');
   const dom = new JSDOM(html, { url: 'https://kadry-pro.ru/shablony.html' });
@@ -562,24 +580,35 @@ test('лайтбокс предпросмотра отцентрирован и 
   const previewModal = mountShablonyDom().doc.getElementById('template-preview-modal');
   assert.ok(previewModal, 'лайтбокс должен быть в собранной странице');
 
-  const css = readFileSync(builtShablonyPath, 'utf8')
-    .match(/<link[^>]+href="([^"]+\.css)"/g)
-    ?.map((tag) => tag.match(/href="([^"]+)"/)![1])
-    .map((href) => resolve(REPO_ROOT, href.replace(/^\//, '')))
-    .filter((file) => existsSync(file))
-    .map((file) => readFileSync(file, 'utf8'))
-    .join('\n') ?? '';
+  /* Ссылки в собранной странице ведут на `/assets/*.css`. Если страница взята
+     из `site/pages-dist`, файлы лежат там же — путь от корня репозитория в этом
+     случае не находится, и оба теста падали не из-за вёрстки, а из-за пустого
+     CSS. Поэтому кандидатов два, как и в readBuiltAsset выше. */
+  const css = readShablonyCss();
   assert.ok(css.length > 0, 'должны найтись стили собранной страницы');
 
   /* Astro добавляет к селекторам атрибут области действия
      (`[data-astro-cid-...]`), поэтому берём текст первого правила с этим
      префиксом — без регулярных выражений с экранированием. */
+  /* Селектор в сборке выглядит как
+     `.template-preview-modal[data-astro-cid-xxxx]{...}`: ищем по имени класса и
+     берём текст первого правила с ним. Раньше здесь был
+     `css.indexOf('.template-preview-modal[')`, и оба теста падали независимо от
+     правок страницы — такая строка в минифицированной сборке не встречается. */
   const rule = (selector: string): string => {
-    const at = css.indexOf(selector);
-    if (at < 0) return '';
-    const open = css.indexOf('{', at);
-    const close = css.indexOf('}', open);
-    return open < 0 || close < 0 ? '' : css.slice(open + 1, close);
+    const className = selector.replace(/^[.#]/, '').replace(/\[.*$/, '');
+    for (let at = css.indexOf(className); at >= 0; at = css.indexOf(className, at + className.length)) {
+      const after = css[at + className.length];
+      /* Правило, а не часть другого имени класса: сразу за именем идёт
+         `[` (astro-скоуп), `{`, `.` (состояние) или `:` (псевдокласс). */
+      if (after !== '[' && after !== '{' && after !== '.' && after !== ':') continue;
+      const before = at === 0 ? '' : css[at - 1];
+      if (before !== '.' && before !== '}' && before !== ',' && before !== '') continue;
+      const open = css.indexOf('{', at);
+      const close = css.indexOf('}', open);
+      return open < 0 || close < 0 ? '' : css.slice(open + 1, close);
+    }
+    return '';
   };
 
   /* 1. Центрирование по горизонтали и вертикали. */
@@ -665,13 +694,7 @@ test('зум предпросмотра расширяет само окно д�
 
     /* По собранному CSS: окно в режиме чтения — 96vw, картинка при этом
        остаётся по ширине окна (без горизонтального скролла). */
-    const css = readFileSync(builtShablonyPath, 'utf8')
-      .match(/<link[^>]+href="([^"]+\.css)"/g)!
-      .map((tag) => tag.match(/href="([^"]+)"/)![1])
-      .map((href) => resolve(REPO_ROOT, href.replace(/^\//, '')))
-      .filter((file) => existsSync(file))
-      .map((file) => readFileSync(file, 'utf8'))
-      .join('\n');
+    const css = readShablonyCss();
     /* Первое правило, в тексте которого встречается маркер селектора. Astro
        ставит атрибут области действия в разных местах селектора, поэтому ищем
        по фрагменту и берём первое совпадение с ожидаемым свойством. */
