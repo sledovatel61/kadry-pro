@@ -1,0 +1,132 @@
+{
+  "link": "https://kadry-pro.ru/audit.html?utm_source=srro&utm_medium=partner_referral&utm_campaign=traffic_sprint_01_audit&utm_content=expert_note",
+  "checks": [
+    {
+      "ok": true,
+      "name": "А1 в ссылке четыре корректных UTM-параметра",
+      "detail": "utm_source=srro utm_medium=partner_referral utm_campaign=traffic_sprint_01_audit utm_content=expert_note"
+    },
+    {
+      "ok": true,
+      "name": "А2 в ссылке нет HTML-экранирования (&amp;): иначе браузер склеит параметры",
+      "detail": "чисто"
+    },
+    {
+      "ok": true,
+      "name": "А3 экранированный вариант после раскрытия даёт те же четыре параметра",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "А4 ведёт на /audit.html, а не на главную",
+      "detail": "/audit.html"
+    },
+    {
+      "ok": true,
+      "name": "А5 боевой audit.html (из main) содержит форму #lead-audit",
+      "detail": "есть"
+    },
+    {
+      "ok": true,
+      "name": "А6 мобильный viewport на месте",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "А7 canonical без UTM (страница не плодит дубли в поиске)",
+      "detail": "https://kadry-pro.ru/audit.html"
+    },
+    {
+      "ok": true,
+      "name": "А8 форма заполняется и проходит проверку клиента",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "А9 UTM в заявку НЕ попадают (в коде нет чтения utm_*)",
+      "detail": "ни одного поля"
+    },
+    {
+      "ok": true,
+      "name": "А10 внутри страницы нет ссылок-якорей на форму",
+      "detail": "6 кнопок ведут на /contact.html"
+    },
+    {
+      "ok": true,
+      "name": "А11 CTA «Заказать»/«Написать» уводят на /contact.html (другая форма)",
+      "detail": "6 ссылок"
+    },
+    {
+      "ok": true,
+      "name": "А12 нижняя мобильная плашка с кнопкой «Заявка» есть",
+      "detail": "/contact.html"
+    },
+    {
+      "ok": true,
+      "name": "А13 по клику «Заявка» плашка открывает ближайшую форму (JS), href — запасной путь на /contact.html",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "А14 отправка даёт ровно один запрос",
+      "detail": "1"
+    },
+    {
+      "ok": true,
+      "name": "Б1 в собранном каталоге нет вызова цели template_free_download",
+      "detail": "ни одного вхождения"
+    },
+    {
+      "ok": true,
+      "name": "Б2 в исходниках сайта нет вызова цели template_free_download",
+      "detail": "ни одного вхождения"
+    },
+    {
+      "ok": true,
+      "name": "Б3 после согласия счётчик 108237323 инициализируется",
+      "detail": "init вызван"
+    },
+    {
+      "ok": true,
+      "name": "Б4 ссылка на DOCX на месте",
+      "detail": "https://drive.google.com/uc?export=download&id=1"
+    },
+    {
+      "ok": true,
+      "name": "Б5-контроль стенд видит reachGoal (иначе «цели нет» ничего не доказывает)",
+      "detail": "видит"
+    },
+    {
+      "ok": true,
+      "name": "Б5б ссылка активна и кликабельна (клик дошёл до элемента)",
+      "detail": "https://drive.google.com/uc?export=downl"
+    },
+    {
+      "ok": false,
+      "name": "Б6 клик по «Скачать DOCX» отправляет reachGoal",
+      "detail": "вызова reachGoal НЕТ"
+    },
+    {
+      "ok": false,
+      "name": "Б7 имя цели = template_free_download",
+      "detail": "цель не отправляется вовсе"
+    }
+  ],
+  "utmInPayload": {
+    "page": "audit",
+    "service": "audit",
+    "source": null,
+    "utm": {}
+  },
+  "goal": {
+    "inSources": null,
+    "inBuild": null,
+    "callsOnDownload": [],
+    "linkVisible": true
+  },
+  "notes": [
+    "Мобильного браузера в песочнице нет (ни Chromium/Chrome/Firefox, ни Playwright/Puppeteer, ни ~/.cache/ms-playwright): как ссылка выглядит на телефоне — не проверено.",
+    "Живую страницу по адресу размещения удалось прочитать через прокси инструмента (200, форма на месте); TLS к kadry-pro.ru из песочницы закрыт, поэтому это чтение через прокси, а не браузерный переход с UTM.",
+    "Цель в Метрике не создавалась и не менялась — только проверено, отправляет ли её сайт."
+  ]
+}
