@@ -1,0 +1,369 @@
+{
+  "pages": "/home/user/kadry-pro/site/pages-dist",
+  "checks": [
+    {
+      "ok": true,
+      "name": "А1 форма #lead-audit на месте",
+      "detail": "есть"
+    },
+    {
+      "ok": true,
+      "name": "А2 заполненная форма проходит проверку клиента",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "А3 тип заявки — консультация (data-lead-kind нет)",
+      "detail": "consult"
+    },
+    {
+      "ok": true,
+      "name": "А4 услуга = audit (Мария увидит «Аудит кадрового учёта»)",
+      "detail": "audit"
+    },
+    {
+      "ok": true,
+      "name": "А5 телефон нормализован",
+      "detail": "79613022112"
+    },
+    {
+      "ok": true,
+      "name": "А6 комментарий доходит (поле называется comment)",
+      "detail": "Нужен аудит перед проверкой ГИТ, штат 18 человек"
+    },
+    {
+      "ok": true,
+      "name": "А7 согласие и его версия",
+      "detail": "2026-11-21"
+    },
+    {
+      "ok": true,
+      "name": "А8 ловушка пуста; офскрин-ловушка не помечена «скрытой» (иначе теряются живые заявки)",
+      "detail": "honeypot='', hidden=false"
+    },
+    {
+      "ok": true,
+      "name": "А9 «Отправить» даёт ровно один запрос",
+      "detail": "1"
+    },
+    {
+      "ok": true,
+      "name": "А10 запрос на /leads воркера",
+      "detail": "https://kadry-leads.ats439.workers.dev/leads"
+    },
+    {
+      "ok": true,
+      "name": "А11 в теле нет блока template",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "А12 человек видит номер заявки",
+      "detail": "K-1123-0001"
+    },
+    {
+      "ok": true,
+      "name": "А13 форма заменена подтверждением (статический .form-success не используется)",
+      "detail": "блок .lead-success на месте"
+    },
+    {
+      "ok": true,
+      "name": "А14 ошибок на экране нет",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "Б1 в каталоге 64 карточки",
+      "detail": "64"
+    },
+    {
+      "ok": true,
+      "name": "Б2 бесплатных карточек 20",
+      "detail": "20"
+    },
+    {
+      "ok": true,
+      "name": "Б3 у всех бесплатных есть прямая ссылка на DOCX",
+      "detail": "20 из 20"
+    },
+    {
+      "ok": true,
+      "name": "Б4 все ссылки абсолютные и на https:",
+      "detail": "20"
+    },
+    {
+      "ok": true,
+      "name": "Б5 у платных карточек нет прямых ссылок на файл",
+      "detail": "44 карточек, утечек 0"
+    },
+    {
+      "ok": true,
+      "name": "Б6 карточка № 01 доступна по якорю #s01",
+      "detail": "https://kadry-pro.ru/shablony.html#s01"
+    },
+    {
+      "ok": true,
+      "name": "Б7 файл открывается в новой вкладке",
+      "detail": "_blank"
+    },
+    {
+      "ok": true,
+      "name": "Б8 подпись кнопки понятна",
+      "detail": "Скачать DOCX ↗"
+    },
+    {
+      "ok": true,
+      "name": "Б9 скачивание не подменяется формой заявки",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "Б10 поиск по каталогу есть",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "Б11 по умолчанию выбран фильтр «Все» (бесплатные видны сразу)",
+      "detail": "all"
+    },
+    {
+      "ok": true,
+      "name": "Б12 фильтр «Бесплатные» на месте",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "Т1 «+7 (961) 302-21-12» → +79613022112",
+      "detail": "+79613022112"
+    },
+    {
+      "ok": true,
+      "name": "Т1 «8 961 302 21 12» → +79613022112",
+      "detail": "+79613022112"
+    },
+    {
+      "ok": true,
+      "name": "Т1 «9613022112» → +79613022112",
+      "detail": "+79613022112"
+    },
+    {
+      "ok": true,
+      "name": "Т1 «8 (961) 302-21-12» → +79613022112",
+      "detail": "+79613022112"
+    },
+    {
+      "ok": true,
+      "name": "С1 ответ 500 → человек видит телефон и «не получилось»",
+      "detail": "Не получилось отправить заявку. Позвоните, пожалуйста: +7 (961) 302-21-12."
+    },
+    {
+      "ok": true,
+      "name": "С1 ответ 500 → человек видит телефон и «не получилось»: введённое не потеряно",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "С2 обрыв сети → человек видит телефон и «(сеть)»",
+      "detail": "Не получилось отправить заявку. Позвоните, пожалуйста: +7 (961) 302-21-12. (сеть)"
+    },
+    {
+      "ok": true,
+      "name": "С2 обрыв сети → человек видит телефон и «(сеть)»: введённое не потеряно",
+      "detail": "ok"
+    },
+    {
+      "ok": true,
+      "name": "С3 молчание 12 с → «таймаут, при повторе возможен дубль»",
+      "detail": "Ответ не пришёл за 12 с (таймаут): возможно, заявка уже ушла. При повторе возможен дубль. Если срочно: +7 (961) 302-21-1"
+    },
+    {
+      "ok": true,
+      "name": "С3 молчание 12 с → «таймаут, при повторе возможен дубль»: введённое не потеряно",
+      "detail": "ok"
+    }
+  ],
+  "payload": {
+    "kind": "consult",
+    "name": "Пётр Иванов",
+    "phone": "79613022112",
+    "contact_method": "call",
+    "consent": true,
+    "consent_version": "2026-11-21",
+    "page": "audit",
+    "idempotency_key": "11111111-2222-4333-8444-555555555555",
+    "honeypot": "",
+    "honeypot_hidden": false,
+    "form_started_at": 1796051611399,
+    "service": "audit",
+    "message": "Нужен аудит перед проверкой ГИТ, штат 18 человек"
+  },
+  "docxCards": [
+    {
+      "num": "01",
+      "anchor": "https://kadry-pro.ru/shablony.html#s01",
+      "title": "Трудовой договор бессрочный",
+      "href": "https://drive.google.com/uc?export=download&id=1kJOeCWe6MjMgFuq1dGzuOXVzKy0t7hPR",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "11",
+      "anchor": "https://kadry-pro.ru/shablony.html#s11",
+      "title": "Приказ о приёме на работу",
+      "href": "https://drive.google.com/uc?export=download&id=1k9kRBQ1ibAcFMmnFju529zarLzFihWR8",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "12",
+      "anchor": "https://kadry-pro.ru/shablony.html#s12",
+      "title": "Приказ об увольнении по собственному желанию",
+      "href": "https://drive.google.com/uc?export=download&id=1CqRcpsVFTRDZPmyRyAa07tom5NQytV0W",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "13",
+      "anchor": "https://kadry-pro.ru/shablony.html#s13",
+      "title": "Приказ об увольнении по соглашению сторон",
+      "href": "https://drive.google.com/uc?export=download&id=1rdvwu4-3Hr3hoLdFv1xf7o81P9woFsw9",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "17",
+      "anchor": "https://kadry-pro.ru/shablony.html#s17",
+      "title": "Приказ о предоставлении отпуска",
+      "href": "https://drive.google.com/uc?export=download&id=1KnZUKeeGtbvTuoQS2bdS9FO3vPH35dDf",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "19",
+      "anchor": "https://kadry-pro.ru/shablony.html#s19",
+      "title": "Приказ о поощрении сотрудника",
+      "href": "https://drive.google.com/uc?export=download&id=1KkGVCsEdbD5tNHjTw6G8rARsSk0dTvl6",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "27",
+      "anchor": "https://kadry-pro.ru/shablony.html#s27",
+      "title": "Положение о конфиденциальности NDA",
+      "href": "https://drive.google.com/uc?export=download&id=1oZlFkCt8rfrC9SiSyV1-0Y7ej3KUIsK8",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "29",
+      "anchor": "https://kadry-pro.ru/shablony.html#s29",
+      "title": "Положение о командировках",
+      "href": "https://drive.google.com/uc?export=download&id=1TNIaTm9YrujQmvxSBAk22EPm0xY-Cevk",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "32",
+      "anchor": "https://kadry-pro.ru/shablony.html#s32",
+      "title": "Регламент кадрового делопроизводства",
+      "href": "https://drive.google.com/uc?export=download&id=1L5lTo2x98SmLFEyZ-K-5ZRAc_nNpNVT3",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "37",
+      "anchor": "https://kadry-pro.ru/shablony.html#s37",
+      "title": "Должностная инструкция кадровика",
+      "href": "https://drive.google.com/uc?export=download&id=10x3YQnQ1GnnR31t7X3RT9EI-LbCO9tJ-",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "40",
+      "anchor": "https://kadry-pro.ru/shablony.html#s40",
+      "title": "Универсальный шаблон должностной инструкции",
+      "href": "https://drive.google.com/uc?export=download&id=1AHTJ4rYtSkd-YSqm2kdFFqnGBym_eVO9",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "43",
+      "anchor": "https://kadry-pro.ru/shablony.html#s43",
+      "title": "NDA — Соглашение о конфиденциальности",
+      "href": "https://drive.google.com/uc?export=download&id=1ZZVnL9UCAUysrLATjmrnC7s1yAQ1DmdZ",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "47",
+      "anchor": "https://kadry-pro.ru/shablony.html#s47",
+      "title": "Соглашение о переносе отпуска",
+      "href": "https://drive.google.com/uc?export=download&id=1KNSrB4JfUvNnlvrN7xt9Yo3O923ROEcl",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "49",
+      "anchor": "https://kadry-pro.ru/shablony.html#s49",
+      "title": "Журнал регистрации трудовых договоров",
+      "href": "https://drive.google.com/uc?export=download&id=1gG-jhlksSTT4yjJ-cWYXQpHRXH00SEyX",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "50",
+      "anchor": "https://kadry-pro.ru/shablony.html#s50",
+      "title": "Журнал приказов личного состава",
+      "href": "https://drive.google.com/uc?export=download&id=1RVypDlFejT-lJWBxzXyZv3e1hc4vfnzz",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "51",
+      "anchor": "https://kadry-pro.ru/shablony.html#s51",
+      "title": "Журнал учёта трудовых книжек",
+      "href": "https://drive.google.com/uc?export=download&id=1NTWypeVdAJFj0wWmvtKRrNaXztcEqt4d",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "57",
+      "anchor": "https://kadry-pro.ru/shablony.html#s57",
+      "title": "Памятка приёма сотрудника",
+      "href": "https://drive.google.com/uc?export=download&id=1CwBTFg8-03Je-j3AXqSTO_ivKjSGDirP",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "58",
+      "anchor": "https://kadry-pro.ru/shablony.html#s58",
+      "title": "Памятка увольнения сотрудника",
+      "href": "https://drive.google.com/uc?export=download&id=1IKHn9y4Fv9kTvnFCpT7BgVJEyby34rhK",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "63",
+      "anchor": "https://kadry-pro.ru/shablony.html#s63",
+      "title": "Сроки хранения кадровых документов",
+      "href": "https://drive.google.com/uc?export=download&id=18PV1GqoOcspOmGWGS970FdZNzBLJuBKq",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    },
+    {
+      "num": "64",
+      "anchor": "https://kadry-pro.ru/shablony.html#s64",
+      "title": "Штрафы ГИТ и смежных органов",
+      "href": "https://drive.google.com/uc?export=download&id=1GUbTTZ-6mhXGyGkZbZHQZPjtcK8RUm90",
+      "target": "_blank",
+      "label": "Скачать DOCX ↗"
+    }
+  ],
+  "freeCards": 20,
+  "paidWithLink": 0,
+  "notes": [
+    "Тап-цели, клавиатура, safe-area и переносы на телефоне не проверены: браузера в песочнице нет, CSS в jsdom не раскладывается.",
+    "Реальное скачивание DOCX с Google Drive этим прогоном не проверяется — только существование файла и доступ по ссылке через Drive API.",
+    "Отправки на бой не было: fetch подменён, тестовых заявок не создаём."
+  ]
+}
