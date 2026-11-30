@@ -31,6 +31,7 @@
  */
 import { validateLead, type LeadPayload } from './validate.ts';
 import { composeTelegram, sendTelegram } from './telegram.ts';
+import { checkTemplatePrice, RELAY_CATALOG_VERSION } from './paid-templates.ts';
 import { emailProvider, sendEmail, DEFAULT_EMAIL_TO } from './email.ts';
 import { mailStatus, markMailOk, markMailFailed } from './mail-status.ts';
 import { handleReview, reviewsHealth, type ReviewsStore } from './reviews.ts';
@@ -380,6 +381,9 @@ async function handleLead(req: Request, env: Env): Promise<Response> {
   }
 
   const ticket = makeTicket();
+  /* Проверка цены доставку не останавливает: заявка дороже, чем спор о цене.
+     Результат уходит в уведомления (через сами каналы) и в ответ клиенту. */
+  const priceMismatch = lead.kind === 'template' ? checkTemplatePrice(lead.template).mismatch : null;
   const composeOpts = {
     siteName: env.SITE_NAME ?? 'Кадры-Про',
     address: env.SITE_ADDRESS ?? 'Ростов-на-Дону',
@@ -448,6 +452,10 @@ async function handleLead(req: Request, env: Env): Promise<Response> {
        только почта (и наоборот). */
     channels: { telegram: telegramOn, email: emailOn },
     ...(suspicious.length ? { flagged: suspicious } : {}),
+    /* Расхождение цены с каталогом (если есть) отдаём и клиенту. Поле
+       необязательное: старый клиент его игнорирует, новый показывает строку
+       «цену уточнит Мария». Саму заявку это не блокирует ни в одной ветке. */
+    ...(priceMismatch ? { price_notice: priceMismatch } : {}),
   }, 201);
 }
 
@@ -486,6 +494,11 @@ export default {
           /* Версия согласия, которую принимает воркер. Сайт видит её здесь и не
              гадает, почему форма получает 400 consent_version. */
           consentVersion: env.CONSENT_VERSION ?? null,
+          /* Версия ценового каталога, на которой собран ЭТОТ воркер. Страница
+             присылает свою метку в заявке; по `/health` видно, совпадают ли
+             ревизии сайта и воркера, не заходя в Cloudflare. Именно поэтому
+             поле добавлено: версию кода иначе с бою не подтвердить. */
+          catalogVersion: RELAY_CATALOG_VERSION,
           kv: Boolean(env.KADRY_KV),
           /* Приём отзывов и подписи файлов: смоук по этим полям понимает, что
              сборка доехала целиком. */

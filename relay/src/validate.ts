@@ -71,7 +71,22 @@ export interface TemplateRequest {
   id: string | null;
   title: string;
   package: TemplatePackage;
+  /**
+   * Цена, которую ВИДЕЛ посетитель. Доверенной не становится: сервер всегда
+   * берёт свою цену из каталога, а это поле нужно только для сверки — если
+   * цифры разошлись, Мария увидит предупреждение в уведомлении.
+   */
   price: number | null;
+  /**
+   * Метка версии ценового каталога со страницы (`site/src/shared/catalog-version.ts`).
+   * null — страница старая и метку не присылает; это не ошибка, но тогда
+   * расхождение версий сайт↔воркер по этой заявке не обнаружить.
+   *
+   * Поле необязательное: страница из `main` до выпуска его не присылает, и
+   * такой запрос обязан оставаться валидным (иначе старая открытая вкладка
+   * получила бы 400 и заявка потерялась бы).
+   */
+  catalog_version?: string | null;
 }
 
 export interface ConsultPayload extends LeadBase {
@@ -247,6 +262,14 @@ export function validateLead(body: unknown): Validated {
         const price = int(priceRaw);
         if (price === null || price < 0 || price > 1_000_000) bad('template.price', 'Цена: неверное число');
       }
+      /* Метка версии каталога: короткий hex. Что-то другое — не ошибка формы,
+         а мусор в поле: не пропускаем дальше, иначе он попадёт в уведомление. */
+      const versionRaw = tRaw.catalog_version;
+      if (versionRaw !== undefined && versionRaw !== null && String(versionRaw).trim() !== '') {
+        if (!/^[0-9a-f]{8}$/i.test(String(versionRaw).trim())) {
+          bad('template.catalog_version', 'Версия каталога: неверный формат');
+        }
+      }
       /* За email-пакетом и бесплатным файлом нужно куда его прислать. */
       if ((pkg === 'email' || pkg === 'free') && !email) {
         bad('email', 'Почта: укажите, куда прислать шаблон');
@@ -281,6 +304,9 @@ export function validateLead(body: unknown): Validated {
     const idRaw = t.id === undefined || t.id === null ? '' : str(t.id).trim();
     const pkgNorm = (t.package === 'paid' ? 'single' : t.package) as TemplatePackage;
     const priceRaw = t.price;
+    const versionRaw = t.catalog_version === undefined || t.catalog_version === null
+      ? ''
+      : String(t.catalog_version).trim().toLowerCase();
     return {
       ok: true,
       value: {
@@ -293,6 +319,7 @@ export function validateLead(body: unknown): Validated {
           title: str(t.title).trim(),
           package: pkgNorm,
           price: priceRaw === undefined || priceRaw === null ? null : (priceRaw as number),
+          catalog_version: versionRaw || null,
         },
       },
     };

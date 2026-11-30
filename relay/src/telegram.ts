@@ -7,7 +7,7 @@
  */
 import type { LeadPayload, TemplatePackage } from './validate.ts';
 import type { ReviewPayload } from './reviews-validate.ts';
-import { resolveTemplateNotice, templateHandoffNote } from './paid-templates.ts';
+import { checkTemplatePrice, resolveTemplateNotice, templateHandoffNote } from './paid-templates.ts';
 
 const esc = (s: string): string =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -97,9 +97,18 @@ export function composeTelegram(lead: LeadPayload, ticket: string, opts: Compose
   if (lead.kind === 'template') {
     const t = lead.template;
     const resolved = resolveTemplateNotice(t);
+    /* Сверка цены с серверным каталогом. Предупреждение — первой строкой после
+       пометки спама: если страница и воркер из разных ревизий прайса или цену
+       подменили, Мария должна увидеть это ДО того, как назовёт цену клиенту.
+       Заявка при этом доставляется как обычно — терять её нельзя. */
+    const priceCheck = checkTemplatePrice(t);
+    const priceWarn = priceCheck.mismatch
+      ? `\n💸 <b>Цена расходится с каталогом</b> (${esc(priceCheck.mismatch)}): ${esc(priceCheck.note ?? '')}`
+      : '';
     return [
       '📄 <b>Заявка на шаблон</b>',
       warn,
+      priceWarn,
       ...common,
       `\nШаблон: <b>${esc(resolved.title)}</b>${resolved.id ? ` (ID: <code>${esc(resolved.id)}</code>)` : ''}`,
       `\nПакет: <b>${PACKAGE_LABEL[t.package] ?? esc(t.package)}</b>`,

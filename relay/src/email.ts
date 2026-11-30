@@ -17,7 +17,12 @@
 import type { LeadPayload, TemplatePackage } from './validate.ts';
 import type { ReviewPayload } from './reviews-validate.ts';
 import { fmtPhone } from './telegram.ts';
-import { resolveTemplateNotice, templateHandoffNote, type ResolvedTemplateNotice } from './paid-templates.ts';
+import {
+  checkTemplatePrice,
+  resolveTemplateNotice,
+  templateHandoffNote,
+  type ResolvedTemplateNotice,
+} from './paid-templates.ts';
 
 export const DEFAULT_EMAIL_TO = 'm.perepechay@yandex.ru';
 
@@ -113,6 +118,13 @@ export function composeEmail(lead: LeadPayload, ticket: string, opts: EmailOpts)
       'Цена на сайте (по каталогу)',
       resolved.price !== null ? rub(resolved.price) : 'не подтверждена (неизвестный ID)',
     ]);
+    /* Расхождение с тем, что человек видел на экране. Ставим отдельной строкой
+       сразу под ценой: в письме нет превью, и потерянная между строк пометка
+       не сработает. Заявка не блокируется. */
+    const priceCheck = checkTemplatePrice(lead.template);
+    if (priceCheck.mismatch) {
+      rows.push(['⚠️ Цена расходится с каталогом', priceCheck.note ?? priceCheck.mismatch]);
+    }
     if (lead.email) rows.push(['Почта', lead.email]);
     if (lead.message) rows.push(['Комментарий', lead.message]);
     /* Лайтбокс обещает редактируемый DOCX после заявки — задание для Марии

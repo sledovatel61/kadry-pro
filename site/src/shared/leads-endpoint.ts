@@ -80,7 +80,7 @@ export const LEADS_ENDPOINT_ERROR = parsed.error;
 /** true — заявки идут в прослойку; false — сайт работает без приёмника. */
 export const relayMode = LEADS_BASE !== '';
 
-export type LeadsResource = 'leads' | 'reviews' | 'files';
+export type LeadsResource = 'leads' | 'reviews' | 'files' | 'health';
 
 /**
  * Адрес ресурса для заданной базы (чистая функция — её проверяют тесты).

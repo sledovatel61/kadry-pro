@@ -84,6 +84,8 @@ export interface LeadFormTexts {
   retry: string;
   /** Предупреждение, когда под ключом уже была отправка, но что именно — неизвестно. */
   ambiguous: string;
+  /** Заявка доставлена, но цена на странице разошлась с серверным каталогом. */
+  priceMismatch: string;
 }
 
 export const DEFAULT_TEXTS: LeadFormTexts = {
@@ -100,6 +102,13 @@ export const DEFAULT_TEXTS: LeadFormTexts = {
     'Похоже, эта заявка уже отправлялась раньше — возможно, Мария её получила, '
     + 'но ответ до вас не дошёл. Повторно мы ничего не отправили, чтобы не создать дубль. '
     + 'Если данных в форме ещё нет — напишите или позвоните: +7 (961) 302-21-12.',
+  /* Заявка принята (201), но воркер увидел расхождение цены с каталогом:
+     страница собрана из другой ревизии прайса, либо у посетителя открыта
+     вкладка, загруженная до выпуска. Заявка при этом ДОСТАВЛЕНА — поэтому
+     это не ошибка, а уточнение; цену называет Мария. */
+  priceMismatch:
+    'Заявка ушла, номер ниже. Цену уточнит Мария: у вас на экране могла '
+    + 'остаться прежняя — обновите страницу, чтобы увидеть актуальную.',
 };
 
 const PHONE_RE = /^\d{11}$/;
@@ -225,9 +234,17 @@ function showSuccess(
   texts: LeadFormTexts,
   download?: string,
   delivered?: { telegram?: boolean; email?: boolean },
+  priceMismatch?: boolean,
 ): void {
   clearStrayStatus(form);
   const { title, note } = successText(delivered, texts.success);
+  /* Расхождение цены: заявку не трогаем и успех не отменяем — только
+     добавляем строку. Молчать нельзя: человек видел одну цифру, Мария
+     назовёт другую. Обещать конкретную цену клиенту мы не можем, поэтому
+     текст отправляет его к Марии и к обновлению страницы. */
+  const finalNote = priceMismatch
+    ? [note, texts.priceMismatch].filter(Boolean).join(' ')
+    : note;
   const box = form.parentElement?.querySelector<HTMLElement>('[data-lead-success]')
     ?? document.querySelector<HTMLElement>(`[data-lead-success="${form.id}"]`);
   if (box) {
@@ -239,8 +256,8 @@ function showSuccess(
     if (head) head.textContent = title;
     const noteEl = box.querySelector<HTMLElement>('[data-success-note]');
     if (noteEl) {
-      noteEl.textContent = note;
-      noteEl.hidden = !note;
+      noteEl.textContent = finalNote;
+      noteEl.hidden = !finalNote;
     }
     const no = box.querySelector<HTMLElement>('[data-ticket]');
     if (no) no.textContent = `${texts.ticket}: ${ticket}`;
@@ -264,7 +281,7 @@ function showSuccess(
   line.append(strong);
   const hint = document.createElement('p');
   hint.className = 'hint';
-  hint.textContent = note ? `${note} ${texts.ticket}: ${ticket}` : `${texts.ticket}: ${ticket}`;
+  hint.textContent = finalNote ? `${finalNote} ${texts.ticket}: ${ticket}` : `${texts.ticket}: ${ticket}`;
   fallback.append(line, hint);
   if (download) {
     const a = document.createElement('a');
@@ -339,17 +356,33 @@ function showError(form: HTMLElement, texts: LeadFormTexts, message?: string, wa
   holder.textContent = waitSec ? `${text} ${texts.retry} ${waitSec} с.` : text;
 }
 
-/** Значение шаблона из data-атрибутов кнопки/формы — например, «полный пакет». */
-function dataTemplate(form: HTMLElement): { id: string | null; title: string; pkg: string; price: number | null } | null {
+/**
+ * Значение шаблона из data-атрибутов кнопки/формы — например, «полный пакет».
+ *
+ * `catalogVersion` — метка версии прайса, на которой собрана ЭТА страница
+ * (`data-catalog-version` на форме). Уходит в заявку, чтобы воркер отличил
+ * «сайт и воркер из разных ревизий / открыта старая вкладка» от совпадающих
+ * версий. Цену из браузера воркер всё равно не подтверждает — метка нужна
+ * только для честного предупреждения, а не для расчёта.
+ */
+function dataTemplate(form: HTMLElement): {
+  id: string | null;
+  title: string;
+  pkg: string;
+  price: number | null;
+  catalogVersion: string | null;
+} | null {
   const tpl = form.dataset.template;
   if (!tpl) return null;
   try {
     const parsed = JSON.parse(tpl) as { id?: string; title?: string; package?: string; price?: number };
+    const version = (form.dataset.catalogVersion ?? '').trim();
     return {
       id: parsed.id ?? null,
       title: parsed.title ?? '',
       pkg: parsed.package ?? 'single',
       price: typeof parsed.price === 'number' ? parsed.price : null,
+      catalogVersion: /^[0-9a-f]{8}$/i.test(version) ? version.toLowerCase() : null,
     };
   } catch {
     return null;
@@ -427,12 +460,16 @@ export function buildPayload(form: HTMLFormElement, startedAt: number, idem: str
   if (kind === 'template') {
     const t = dataTemplate(form);
     if (t) {
-      base.template = {
+      const template: Record<string, unknown> = {
         id: t.id,
         title: t.title,
         package: t.pkg,
         price: t.price,
       };
+      /* Метка версии прайса — только если страница её знает. Старая страница
+         поле не шлёт, и это нормально: 400 за него не будет. */
+      if (t.catalogVersion) template.catalog_version = t.catalogVersion;
+      base.template = template;
     }
   }
 
@@ -656,6 +693,8 @@ export function wireLeadForms(options: WireOptions = {}): void {
                 /** Подтверждение каналов от воркера. Может отсутствовать
                  *  у старых сборок — тогда текст остаётся нейтральным. */
                 delivered?: { telegram?: boolean; email?: boolean };
+                /** Цена на странице разошлась с серверным каталогом. */
+                price_notice?: string;
               }
             | null;
 
@@ -684,6 +723,9 @@ export function wireLeadForms(options: WireOptions = {}): void {
               texts,
               data.download,
               data.duplicate ? undefined : data.delivered,
+              /* Повтор (`duplicate`) цены не подтверждает: заявка уже была
+                 доставлена раньше, и предупреждать сейчас не о чем. */
+              data.duplicate ? false : Boolean(data.price_notice),
             );
             idem = makeIdempotencyKey();
             form.reset();

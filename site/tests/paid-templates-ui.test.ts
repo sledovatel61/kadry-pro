@@ -28,6 +28,7 @@ const {
   wireLeadForms,
 } = await import('../src/client/leads-form.ts');
 const { wireTemplateModal } = await import('../src/client/template-modal.ts');
+const { catalogVersion: computeCatalogVersion } = await import('../src/shared/catalog-version.ts');
 
 const SITE_DIR = resolve(import.meta.dirname, '..');
 const REPO_ROOT = resolve(SITE_DIR, '..');
@@ -36,6 +37,11 @@ const catalog = JSON.parse(
 ) as {
   items: { id: string; name: string; price: number; free: boolean; file: string | null }[];
 };
+
+/** Метка каталога, на которой собирается страница (та же, что уходит в заявку). */
+const CATALOG_VERSION = computeCatalogVersion(
+  catalog.items.map((item) => ({ id: String(item.id), price: item.price })),
+);
 
 /**
  * Откуда берём собранную страницу.
@@ -116,6 +122,27 @@ test('только №23, №24 и №30 стоят 1 000 ₽ в карточк�
     cleanup();
   }
 });
+
+/**
+ * Подмена сети для страницы каталога.
+ *
+ * Окно заявки при первом открытии спрашивает `GET /health`, чтобы сверить
+ * версию прайса с воркером. В тестах, где важна только отправка заявки, этот
+ * запрос должен получать осмысленный ответ, иначе `fetch`-счётчики считают
+ * «лишний» вызов и падают с `2 !== 1`. Отвечаем тем же каталогом, что у
+ * страницы, — то есть «версии совпадают, пометки нет».
+ */
+function catalogHealthResponse(): Response {
+  return new Response(
+    JSON.stringify({ ok: true, service: 'kadry-leads', catalogVersion: CATALOG_VERSION }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
+}
+
+/** Признак запроса `/health` (а не `/leads`). */
+function isHealthUrl(input: RequestInfo | URL): boolean {
+  return String(input).endsWith('/health');
+}
 
 function mountShablonyDom() {
   const html = readFileSync(builtShablonyPath, 'utf8');
@@ -221,6 +248,7 @@ test('отправка заявки по платной карточке и пе
   let n = 0;
 
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (isHealthUrl(_input)) return catalogHealthResponse();
     n++;
     sentBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
     return new Response(
@@ -263,6 +291,7 @@ test('отправка заявки по платной карточке и пе
       title: 'Срочный трудовой договор',
       package: 'single',
       price: 500,
+      catalog_version: CATALOG_VERSION,
     });
     assert.equal(sentBodies[0].contact_method, 'telegram');
     assert.equal(sentBodies[0].email, 'marina@example.ru');
@@ -295,6 +324,7 @@ test('отправка заявки по платной карточке и пе
       title: 'Табель учёта рабочего времени',
       package: 'single',
       price: 500,
+      catalog_version: CATALOG_VERSION,
     });
     /* Честный статус: во втором ответе email=false, поэтому про почту не обещаем. */
     const title2 = successBox.querySelector('[data-success-title]')?.textContent ?? '';
@@ -324,6 +354,7 @@ test('кнопка полного набора открывает модальн
       title: 'Полный набор из 64 шаблонов',
       package: 'full',
       price: 3500,
+      catalog_version: CATALOG_VERSION,
     });
   } finally {
     cleanup();
@@ -530,6 +561,7 @@ test('смена шаблона после сорванной отправки: 
      нашёл бы запись от № 02 и вернул её талон с duplicate:true — заявка на
      № 53 потерялась бы. */
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (isHealthUrl(_input)) return catalogHealthResponse();
     call++;
     sentBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
     if (call === 1) {
@@ -886,6 +918,7 @@ test('неоднозначная старая запись: предупрежд
      и НИЧЕГО не доставил. Новый клиент показывает предупреждение и не
      повторяет отправку: иначе при потерянном ответе появлялся молчаливый дубль. */
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (isHealthUrl(_input)) return catalogHealthResponse();
     call++;
     sent.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
     return new Response(
@@ -937,6 +970,7 @@ test('неоднозначная старая запись: предупрежд
     /* Осознанная повторная отправка человеком: ключ перевыпущен заранее, жмём
        «Отправить» ещё раз — теперь сервер примет заявку как новую. */
     globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (isHealthUrl(_input)) return catalogHealthResponse();
       sent.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
       return new Response(
         JSON.stringify({ ticket: 'K-1124-0777', status: 'accepted', duplicate: false, delivered: { telegram: true, email: false } }),
@@ -951,6 +985,121 @@ test('неоднозначная старая запись: предупрежд
     assert.notEqual(sent[0].idempotency_key, sent[1].idempotency_key, 'повтор человека идёт с новым ключом');
     assert.equal(successBox.hidden, false);
     assert.match(successBox.textContent ?? '', /K-1124-0777/);
+  } finally {
+    globalThis.fetch = prevFetch;
+    cleanup();
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/*  Открытая до выпуска вкладка: клиентская половина                    */
+/* ------------------------------------------------------------------ */
+
+test('открытая до выпуска вкладка: заявка доставлена, клиент честно предупреждает о цене', async () => {
+  const { doc, cleanup } = mountShablonyDom();
+  const prevFetch = globalThis.fetch;
+  const sentBodies: Record<string, unknown>[] = [];
+
+  /* Воркер отвечает 201 с `price_notice` — так он сообщает, что цена на
+     странице разошлась с каталогом. Заявка при этом ДОСТАВЛЕНА, поэтому
+     клиент не должен ни скрывать талон, ни выглядеть как ошибка. */
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (isHealthUrl(input)) return catalogHealthResponse();
+    sentBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+    return new Response(
+      JSON.stringify({
+        ticket: 'K-1130-0007',
+        status: 'accepted',
+        duplicate: false,
+        delivered: { telegram: true, email: true },
+        price_notice: 'browser-price',
+      }),
+      { status: 201, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const fullBtn = doc.querySelector<HTMLButtonElement>('[data-open-template][data-template-package="full"]');
+    assert.ok(fullBtn);
+    fullBtn.click();
+
+    const form = doc.getElementById('template-lead-form') as HTMLFormElement;
+    (form.querySelector('[name="name"]') as HTMLInputElement).value = 'Олег Орлов';
+    (form.querySelector('[name="phone"]') as HTMLInputElement).value = '+7 961 302-21-12';
+    (form.querySelector('[name="consent"]') as HTMLInputElement).checked = true;
+    form.dispatchEvent(new doc.defaultView!.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 30));
+
+    assert.equal(sentBodies.length, 1, 'заявка должна уйти ровно один раз');
+    const successBox = doc.querySelector<HTMLElement>('[data-lead-success="template-lead-form"]')!;
+    assert.equal(successBox.hidden, false, 'успех показываем: заявка доставлена');
+    assert.match(successBox.textContent ?? '', /K-1130-0007/, 'номер заявки виден человеку');
+    assert.match(
+      successBox.textContent ?? '',
+      /Цену уточнит Мария/i,
+      'о расхождении цены надо сказать прямо, иначе клиент ждёт цену с экрана',
+    );
+  } finally {
+    globalThis.fetch = prevFetch;
+    cleanup();
+  }
+});
+
+test('новая вкладка при совпавших версиях: лишней строки про цену нет', async () => {
+  const { doc, cleanup } = mountShablonyDom();
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    if (isHealthUrl(input)) return catalogHealthResponse();
+    return new Response(
+      JSON.stringify({
+        ticket: 'K-1130-0008',
+        status: 'accepted',
+        duplicate: false,
+        delivered: { telegram: true, email: true },
+      }),
+      { status: 201, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const fullBtn = doc.querySelector<HTMLButtonElement>('[data-open-template][data-template-package="full"]');
+    assert.ok(fullBtn);
+    fullBtn.click();
+    const form = doc.getElementById('template-lead-form') as HTMLFormElement;
+    (form.querySelector('[name="name"]') as HTMLInputElement).value = 'Олег Орлов';
+    (form.querySelector('[name="phone"]') as HTMLInputElement).value = '+7 961 302-21-12';
+    (form.querySelector('[name="consent"]') as HTMLInputElement).checked = true;
+    form.dispatchEvent(new doc.defaultView!.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 30));
+
+    const successBox = doc.querySelector<HTMLElement>('[data-lead-success="template-lead-form"]')!;
+    assert.doesNotMatch(successBox.textContent ?? '', /Цену уточнит Мария/i, 'ложное предупреждение');
+  } finally {
+    globalThis.fetch = prevFetch;
+    cleanup();
+  }
+});
+
+test('новый сайт + старый воркер: пометка о прежней версии прайса появляется в окне заявки', async () => {
+  const { doc, cleanup } = mountShablonyDom();
+  const prevFetch = globalThis.fetch;
+  /* Старый воркер: в /health нет catalogVersion. */
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    if (isHealthUrl(input)) {
+      return new Response(JSON.stringify({ ok: true, service: 'kadry-leads' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify({ ticket: 'K-1', status: 'accepted' }), { status: 201 });
+  }) as typeof fetch;
+
+  try {
+    doc.querySelector<HTMLButtonElement>('[data-open-template][data-template-package="full"]')!.click();
+    await new Promise((r) => setTimeout(r, 20));
+    const notice = doc.querySelector<HTMLElement>('[data-catalog-stale]')!;
+    assert.equal(notice.hidden, false, 'при старом воркере пометка должна быть видна');
+    assert.match(notice.textContent ?? '', /Мария подтвердит/i);
   } finally {
     globalThis.fetch = prevFetch;
     cleanup();

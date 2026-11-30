@@ -10,6 +10,13 @@
  * уведомление Марии в Telegram и на почту.
  */
 
+import { leadsUrl } from '../shared/leads-endpoint.ts';
+import {
+  catalogFreshnessNote,
+  fetchCatalogFreshness,
+  type CatalogFreshness,
+} from './catalog-freshness.ts';
+
 export interface SelectedTemplateInfo {
   id: string | null;
   title: string;
@@ -149,6 +156,7 @@ export function wireTemplateModal(doc: Document = document): void {
   const emailOptEl = modal.querySelector<HTMLElement>('[data-template-email-opt]');
   const emailInputEl = form.querySelector<HTMLInputElement>('[name="email"]');
   const successBox = modal.querySelector<HTMLElement>('[data-lead-success]');
+  const staleNoticeEl = modal.querySelector<HTMLElement>('[data-catalog-stale]');
   const errorBox = modal.querySelector<HTMLElement>('[data-lead-error]');
   let lastTrigger: HTMLElement | null = null;
 
@@ -201,9 +209,33 @@ export function wireTemplateModal(doc: Document = document): void {
     });
   };
 
+  /* Свежесть прайса спрашиваем при ПЕРВОМ открытии окна заявки: один
+     GET /health, а не запрос на каждое открытие. Ответ может не прийти
+     (офлайн, блокировщик) — тогда пометки нет и ничего не ломается.
+
+     Побочное, но важное свойство: если человек просто листает каталог, лишнего
+     запроса к воркеру нет вовсе. */
+  let freshnessPromise: Promise<CatalogFreshness> | null = null;
+  const whenFreshnessKnown = (): void => {
+    if (!staleNoticeEl) return;
+    /* Пометка относится к окну, а не к конкретному документу: окно одно и то
+       же, поэтому при повторном открытии просто показываем уже полученный
+       результат (или снимаем, если версии совпали). */
+    if (!freshnessPromise) {
+      const pageVersion = (form.dataset.catalogVersion ?? '').trim() || null;
+      freshnessPromise = fetchCatalogFreshness(leadsUrl('health'), pageVersion);
+    }
+    void freshnessPromise.then((state) => {
+      const text = catalogFreshnessNote(state);
+      staleNoticeEl.textContent = text;
+      staleNoticeEl.hidden = text === '';
+    });
+  };
+
   const openFor = (info: SelectedTemplateInfo, trigger: HTMLElement | null): void => {
     lastTrigger = trigger;
     resetModalState();
+    whenFreshnessKnown();
     form.dataset.template = JSON.stringify({
       id: info.id,
       title: info.title,
