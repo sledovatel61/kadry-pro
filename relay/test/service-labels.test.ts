@@ -60,6 +60,40 @@ test('словарь: тариф «Бизнес» и остальные изве
   assert.equal(serviceLabel('   '), null);
 });
 
+test('ключ проверяется на принадлежность словарю: constructor и родня не подменяют подпись', () => {
+  /* Регрессия. Раньше подпись читалась как `SERVICE_LABELS[code]`, и код
+     `constructor` возвращал функцию из прототипа Object: в Telegram уходило
+     `function Object() { [native code] }`. Код услуги — данные из запроса,
+     поэтому унаследованные ключи обязаны отображаться исходной строкой. */
+  for (const code of ['constructor', 'toString', 'hasOwnProperty', '__proto__', 'valueOf', 'isPrototypeOf']) {
+    assert.equal(serviceLabel(code), code, `код ${code} должен вернуться как есть`);
+  }
+
+  /* Та же защита на уровне каналов — проверяем все три представления. */
+  for (const code of ['constructor', 'toString', '__proto__']) {
+    const lead = consultLead(code);
+    const tg = composeTelegram(lead, 'K-1127-9050', { siteName: 'Кадры-Про' });
+    const mail = composeEmail(lead, 'K-1127-9050', { siteName: 'Кадры-Про' });
+
+    assert.ok(tg.includes(`Услуга: ${code}\n`), `Telegram должен показать исходный код ${code}`);
+    assert.ok(mail.text.includes(`Услуга: ${code}\n`), `текст письма должен показать исходный код ${code}`);
+    assert.ok(mail.html.includes(`>${code}<`), `HTML письма должен показать исходный код ${code}`);
+
+    for (const out of [tg, mail.text, mail.html]) {
+      assert.doesNotMatch(out, /native code|\[object Object\]/, 'в уведомление не должен попасть объект из прототипа');
+      assert.doesNotMatch(out, /function /, 'в уведомление не должна попасть функция из прототипа');
+    }
+  }
+});
+
+test('словарь не меняется во время работы', () => {
+  assert.equal(Object.isFrozen(SERVICE_LABELS), true, 'словарь заморожен: правка извне меняла бы уведомления');
+  assert.throws(() => {
+    (SERVICE_LABELS as Record<string, string>).subscription_business = 'подмена';
+  }, 'запись в заморожённый словарь должна падать');
+  assert.equal(serviceLabel('subscription_business'), 'Абонентское обслуживание — тариф «Бизнес»');
+});
+
 test('Telegram: вместо кода приходит название тарифа', () => {
   const lead = consultLead('subscription_business');
   const tg = composeTelegram(lead, 'K-1127-9001', { siteName: 'Кадры-Про' });

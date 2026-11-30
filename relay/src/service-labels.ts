@@ -20,7 +20,7 @@
  */
 
 /** Подписи для кодов, которые реально присылают формы сайта. */
-export const SERVICE_LABELS: Readonly<Record<string, string>> = {
+export const SERVICE_LABELS: Readonly<Record<string, string>> = Object.freeze({
   /* Тарифы абонентского обслуживания — значения селекта на /contact.html. */
   subscription_start: 'Абонентское обслуживание — тариф «Старт»',
   subscription_business: 'Абонентское обслуживание — тариф «Бизнес»',
@@ -42,11 +42,22 @@ export const SERVICE_LABELS: Readonly<Record<string, string>> = {
   git: 'Подготовка к проверке ГИТ',
   lna: 'Разработка ЛНА',
   voinskiy: 'Воинский учёт',
-};
+});
 
-/** Подпись услуги для уведомления; null — услуга не выбрана. */
+/**
+ * Подпись услуги для уведомления; null — услуга не выбрана.
+ *
+ * Ключ проверяем на принадлежность самому словарю, а не просто читаем
+ * `SERVICE_LABELS[code]`. У обычного объекта есть унаследованные свойства
+ * (`constructor`, `toString`, `__proto__`, `hasOwnProperty`), и обращение по
+ * ним вернуло бы функцию или объект вместо подписи: в Telegram ушло бы
+ * `function Object() { [native code] }`, а в письмо — то же самое. Поэтому
+ * код услуги из запроса трактуем как данные: есть собственный ключ —
+ * переводим, нет — показываем исходную строку без изменений.
+ */
 export function serviceLabel(raw: string | null | undefined): string | null {
   const code = String(raw ?? '').trim();
   if (!code) return null;
-  return SERVICE_LABELS[code.toLowerCase()] ?? code;
+  const key = code.toLowerCase();
+  return Object.hasOwn(SERVICE_LABELS, key) ? SERVICE_LABELS[key] : code;
 }
