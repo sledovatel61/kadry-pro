@@ -11,6 +11,7 @@
  *  • отправка заявок в Formspree — этим занимается leads-form.ts (Агент 03);
  *  • самодельный куки-баннер — его заменил честный consent.ts (Агент 02).
  */
+import { preselectContactService } from '../shared/service-selection.ts';
 
 /* ============================================
    ДЕКОРАТИВНЫЙ ФОН — динамическая инъекция
@@ -259,6 +260,12 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   var urlParams = new URLSearchParams(window.location.search);
+  var serviceParam = urlParams.get('service');
+  var serviceSelect = document.querySelector<HTMLSelectElement>('select[name="service"]');
+  var serviceWasPreselected = serviceSelect
+    ? preselectContactService(serviceSelect, serviceParam)
+    : false;
+
   var tabParam = urlParams.get('tab');
   if (tabParam) {
     var tabBtn = document.querySelector('.tabs-nav button[data-tab="' + tabParam + '"]');
@@ -499,5 +506,18 @@ document.querySelectorAll('.accordion-header').forEach(function(header) {
         }
       }
     });
+  }
+
+  var isSubscriptionTariff = serviceParam === 'subscription_start'
+    || serviceParam === 'subscription_business'
+    || serviceParam === 'subscription_max';
+  if (serviceWasPreselected && isSubscriptionTariff) {
+    var subscriptionRadio = document.querySelector<HTMLInputElement>(
+      'input[name="request_type"][value="subscription"]',
+    );
+    if (subscriptionRadio) {
+      subscriptionRadio.checked = true;
+      subscriptionRadio.dispatchEvent(new window.Event('change', { bubbles: true }));
+    }
   }
 });
