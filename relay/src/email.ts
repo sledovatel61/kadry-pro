@@ -18,6 +18,7 @@ import type { LeadPayload, TemplatePackage } from './validate.ts';
 import type { ReviewPayload } from './reviews-validate.ts';
 import { fmtPhone } from './telegram.ts';
 import { resolveTemplateNotice, templateHandoffNote, type ResolvedTemplateNotice } from './paid-templates.ts';
+import { serviceLabel } from './service-labels.ts';
 
 export const DEFAULT_EMAIL_TO = 'm.perepechay@yandex.ru';
 
@@ -121,7 +122,10 @@ export function composeEmail(lead: LeadPayload, ticket: string, opts: EmailOpts)
   } else {
     if (lead.company) rows.push(['Компания', lead.company]);
     if (lead.email) rows.push(['Почта', lead.email]);
-    if (lead.service) rows.push(['Услуга', lead.service]);
+    /* Тот же словарь, что в Telegram: строки `rows` попадают и в текстовую
+       версию письма, и в HTML-таблицу — перевод делается один раз здесь. */
+    const service = serviceLabel(lead.service);
+    if (service) rows.push(['Услуга', service]);
     if (lead.message) rows.push(['Сообщение', lead.message]);
   }
 
