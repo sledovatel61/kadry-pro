@@ -262,7 +262,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var urlParams = new URLSearchParams(window.location.search);
   var serviceParam = urlParams.get('service');
   var serviceSelect = document.querySelector<HTMLSelectElement>('select[name="service"]');
-  if (serviceSelect) preselectContactService(serviceSelect, serviceParam);
+  var serviceWasPreselected = serviceSelect
+    ? preselectContactService(serviceSelect, serviceParam)
+    : false;
 
   var tabParam = urlParams.get('tab');
   if (tabParam) {
@@ -504,5 +506,18 @@ document.querySelectorAll('.accordion-header').forEach(function(header) {
         }
       }
     });
+  }
+
+  var isSubscriptionTariff = serviceParam === 'subscription_start'
+    || serviceParam === 'subscription_business'
+    || serviceParam === 'subscription_max';
+  if (serviceWasPreselected && isSubscriptionTariff) {
+    var subscriptionRadio = document.querySelector<HTMLInputElement>(
+      'input[name="request_type"][value="subscription"]',
+    );
+    if (subscriptionRadio) {
+      subscriptionRadio.checked = true;
+      subscriptionRadio.dispatchEvent(new window.Event('change', { bubbles: true }));
+    }
   }
 });

@@ -84,9 +84,12 @@ test('contact form preselection accepts only an exact existing option', () => {
   assert.equal(empty.value, '', 'unknown query values leave the selector blank');
 });
 
-test('site startup wires the service query into the contact selector', () => {
+test('site startup wires tariff queries to the subscription type and existing change behavior', () => {
   assert.match(siteClient, /urlParams\.get\('service'\)/);
   assert.match(siteClient, /preselectContactService\(serviceSelect, serviceParam\)/);
+  assert.match(siteClient, /serviceParam === 'subscription_start'/);
+  assert.match(siteClient, /input\[name="request_type"\]\[value="subscription"\]/);
+  assert.match(siteClient, /subscriptionRadio\.dispatchEvent\(new window\.Event\('change', \{ bubbles: true \}\)\)/);
 });
 
 test('services quick lead no longer labels every request as generic subscription', () => {
@@ -103,11 +106,14 @@ test('built tariff click → contact preselection → intercepted request preser
   const originalEndpoint = process.env.PUBLIC_LEADS_ENDPOINT;
   const originalFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
   const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const localWindows: LocalWindow[] = [];
 
   /* A dummy endpoint plus a fetch stub guarantees no request can reach the real Worker. */
   process.env.PUBLIC_LEADS_ENDPOINT = 'https://lead.test.invalid';
   Reflect.deleteProperty(globalThis, 'document');
+  Reflect.deleteProperty(globalThis, 'window');
   Object.defineProperty(globalThis, 'fetch', {
     configurable: true,
     writable: true,
@@ -125,11 +131,12 @@ test('built tariff click → contact preselection → intercepted request preser
   });
 
   try {
-    /* Import with no global document, then explicitly wire each isolated local DOM. */
+    /* Import the lead handler without a DOM; wire each isolated page explicitly. */
     const { wireLeadForms } = await import('../src/client/leads-form.ts');
 
     for (const service of SUBSCRIPTION_SERVICES) {
       const listing = new JSDOM(builtServicesHtml, { url: 'https://kadry-pro.test/services.html' });
+      localWindows.push(listing.window);
       const link = listing.window.document.querySelector<HTMLAnchorElement>(
         `a[href="/contact.html?service=${service}"]`,
       );
@@ -144,13 +151,43 @@ test('built tariff click → contact preselection → intercepted request preser
       assert.ok(clickedHref, `click should navigate to the ${service} contact URL`);
 
       const contact = new JSDOM(builtContactHtml, { url: clickedHref });
+      localWindows.push(contact.window);
       const requestedService = new URL(contact.window.location.href).searchParams.get('service');
       const select = contact.window.document.querySelector<HTMLSelectElement>('select[name="service"]');
       const form = contact.window.document.querySelector<HTMLFormElement>('form[data-lead-form]');
       assert.ok(select, 'built contact page should contain the service selector');
       assert.ok(form, 'built contact page should contain a lead form');
-      assert.equal(preselectContactService(select, requestedService), true);
-      assert.equal(select.value, service, 'the selected tariff should be visible in the contact form');
+      assert.equal(requestedService, service, 'the clicked tariff should arrive in the contact URL');
+
+      Object.defineProperty(globalThis, 'document', {
+        configurable: true,
+        writable: true,
+        value: contact.window.document,
+      });
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        writable: true,
+        value: contact.window,
+      });
+      const pageScriptUrl = new URL('../src/client/site.ts', import.meta.url);
+      pageScriptUrl.searchParams.set('tariff-test', service);
+      await import(pageScriptUrl.href);
+      contact.window.document.dispatchEvent(new contact.window.Event('DOMContentLoaded', { bubbles: true }));
+
+      assert.equal(select.value, service, 'the real page initializer should preselect the clicked tariff');
+      const consultationRadio = contact.window.document.querySelector<HTMLInputElement>(
+        'input[name="request_type"][value="consultation"]',
+      );
+      const subscriptionRadio = contact.window.document.querySelector<HTMLInputElement>(
+        'input[name="request_type"][value="subscription"]',
+      );
+      const staffCountGroup = contact.window.document.querySelector<HTMLElement>('#staff-count-group');
+      assert.ok(consultationRadio && subscriptionRadio && staffCountGroup);
+      assert.equal(subscriptionRadio.checked, true, 'the request type should switch to subscription');
+      assert.equal(consultationRadio.checked, false, 'consultation should no longer be selected');
+      assert.equal(subscriptionRadio.closest('.form-radio')?.classList.contains('selected'), true);
+      assert.equal(consultationRadio.closest('.form-radio')?.classList.contains('selected'), false);
+      assert.equal(staffCountGroup.style.display, 'flex', 'the staff-count field should show through the existing change handler');
 
       const name = form.querySelector<HTMLInputElement>('[name="name"]');
       const phone = form.querySelector<HTMLInputElement>('[name="phone"]');
@@ -160,11 +197,6 @@ test('built tariff click → contact preselection → intercepted request preser
       phone.value = '+7 (961) 302-21-12';
       consent.checked = true;
 
-      Object.defineProperty(globalThis, 'document', {
-        configurable: true,
-        writable: true,
-        value: contact.window.document,
-      });
       wireLeadForms();
       const before = requests.length;
       form.dispatchEvent(new contact.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -174,11 +206,10 @@ test('built tariff click → contact preselection → intercepted request preser
       assert.equal(requests[before].url, 'https://lead.test.invalid/leads');
       assert.equal(requests[before].body.service, service, 'the captured request should contain the selected tier');
       assert.equal(requests[before].body.kind, 'consult', 'the existing contact-form contract is unchanged');
-      contact.window.close();
-      listing.window.close();
     }
 
     const quickPage = new JSDOM(builtServicesHtml, { url: 'https://kadry-pro.test/services.html' });
+    localWindows.push(quickPage.window);
     const quickForm = quickPage.window.document.querySelector<HTMLFormElement>('#lead-services');
     assert.ok(quickForm, 'built services page should contain its quick lead form');
     assert.equal(quickForm.querySelector('[name="service"]'), null, 'generic quick lead must not carry a default service');
@@ -197,6 +228,11 @@ test('built tariff click → contact preselection → intercepted request preser
       writable: true,
       value: quickPage.window.document,
     });
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: quickPage.window,
+    });
     wireLeadForms();
     const beforeQuickLead = requests.length;
     quickForm.dispatchEvent(new quickPage.window.Event('submit', { bubbles: true, cancelable: true }));
@@ -206,10 +242,12 @@ test('built tariff click → contact preselection → intercepted request preser
     assert.equal(requests[beforeQuickLead].url, 'https://lead.test.invalid/leads');
     assert.equal(requests[beforeQuickLead].body.service, undefined, 'quick lead must omit service instead of sending subscription');
     assert.notEqual(requests[beforeQuickLead].body.service, 'subscription');
-    quickPage.window.close();
   } finally {
+    for (const localWindow of localWindows) localWindow.close();
     if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
     else Reflect.deleteProperty(globalThis, 'document');
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
     if (originalFetch) Object.defineProperty(globalThis, 'fetch', originalFetch);
     else Reflect.deleteProperty(globalThis, 'fetch');
     if (originalEndpoint === undefined) delete process.env.PUBLIC_LEADS_ENDPOINT;
