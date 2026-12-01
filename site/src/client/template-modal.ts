@@ -149,6 +149,7 @@ export function wireTemplateModal(doc: Document = document): void {
   const emailOptEl = modal.querySelector<HTMLElement>('[data-template-email-opt]');
   const emailInputEl = form.querySelector<HTMLInputElement>('[name="email"]');
   const successBox = modal.querySelector<HTMLElement>('[data-lead-success]');
+  const priceNoteEl = form.querySelector<HTMLElement>('[data-template-price-note]');
   const errorBox = modal.querySelector<HTMLElement>('[data-lead-error]');
   let lastTrigger: HTMLElement | null = null;
 
@@ -204,6 +205,7 @@ export function wireTemplateModal(doc: Document = document): void {
   const openFor = (info: SelectedTemplateInfo, trigger: HTMLElement | null): void => {
     lastTrigger = trigger;
     resetModalState();
+    if (priceNoteEl) priceNoteEl.hidden = info.package === 'free';
     form.dataset.template = JSON.stringify({
       id: info.id,
       title: info.title,

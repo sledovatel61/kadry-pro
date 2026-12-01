@@ -3,7 +3,7 @@
  *
  * Проверяют:
  *   - все 44 платных ID: сверка с site/content/templates.json и коммитом git,
- *     верное название, серверная цена 500 ₽ и прямая ссылка на нужный PDF
+ *     верное название, серверная цена из каталога и прямая ссылка на нужный PDF
  *     в ОБОИХ уведомлениях (Telegram и почта: text + html), отсутствие ссылки
  *     в ответе покупателю;
  *   - русские имена файлов (включая «ё» и дефисы): корректное RFC-3986 кодирование;
@@ -41,7 +41,9 @@ import {
   docxDriveUrl,
   DOCX_DRIVE_LINKS,
   templateHandoffNote,
+  RELAY_CATALOG_VERSION,
 } from '../src/paid-templates.ts';
+import { catalogVersion as computeCatalogVersion } from '../../site/src/shared/catalog-version.ts';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
 const ORIGIN = 'https://kadry-pro.ru';
@@ -114,7 +116,6 @@ test('серверный каталог платных шаблонов совп
 
   const tmplPrices = sitePrices.groups.find((g) => g.id === 'templates');
   assert.ok(tmplPrices);
-  assert.equal(tmplPrices.items.find((i) => i.id === 'single')?.price, 500);
   assert.equal(tmplPrices.items.find((i) => i.id === 'bundle-64')?.price, FULL_BUNDLE_OFFER.price);
 
   /* Бесплатные ID не должны попадать в платный список. */
@@ -170,7 +171,8 @@ test('серверный каталог платных шаблонов совп
     const serverEntry = PAID_TEMPLATES_BY_ID.get(siteItem.id);
     assert.ok(serverEntry, `отсутствует платный ID ${siteItem.id}`);
     assert.equal(serverEntry.title, siteItem.name);
-    assert.equal(serverEntry.price, 500);
+    assert.equal(siteItem.price, ['23', '24', '30'].includes(siteItem.id) ? 1000 : 500);
+    assert.equal(serverEntry.price, siteItem.price);
     assert.equal(serverEntry.filename, siteItem.filename);
     assert.ok(serverEntry.filename.startsWith(`${siteItem.id}_`), `префикс файла ${serverEntry.filename}`);
     assert.ok(filesInCommit.has(serverEntry.filename), `в коммите нет файла ${serverEntry.filename}`);
@@ -364,7 +366,10 @@ test('все 44 платных ID дают верное название, сер
       assert.ok(!tgText.includes('Поддельное название из браузера'));
       assert.ok(!tgText.includes('evil.example'));
       assert.ok(tgText.includes(`ID: <code>${entry.id}</code>`), `Telegram должен содержать ID ${entry.id}`);
-      assert.match(tgText, /Цена на сайте \(по каталогу\): <b>500\s*₽<\/b>/);
+      const siteItem = siteCatalog.items.find((item) => item.id === entry.id);
+      assert.ok(siteItem);
+      const expectedPrice = `${siteItem.price.toLocaleString('ru-RU')} ₽`;
+      assert.ok(tgText.includes(`Цена по каталогу: <b>${expectedPrice}</b>`));
       assert.doesNotMatch(tgText, /<b>1\s*₽<\/b>/);
       assert.ok(tgText.includes('Алексей Смирнов'));
       assert.ok(tgText.includes('+7 (961) 302-21-12'));
@@ -397,7 +402,7 @@ test('все 44 платных ID дают верное название, сер
         assert.ok(!content.includes('Поддельное название из браузера'));
         assert.ok(!content.includes('evil.example'));
         assert.ok(content.includes(`ID: ${entry.id}`));
-        assert.match(content, /500\s*₽/);
+        assert.ok(content.includes(expectedPrice), `письмо должно содержать цену для ${entry.id}`);
         assert.ok(content.includes('Алексей Смирнов'));
         assert.ok(content.includes('+7 (961) 302-21-12'));
         assert.ok(content.includes(clientBody.ticket));
@@ -763,4 +768,281 @@ test('ссылки Google Drive на платные DOCX № 02–10, 14–31, 3
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+/* ------------------------------------------------------------------ */
+/*  Матрица переходных состояний: старый/новый сайт × старый/новый воркер */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Зачем эти тесты.
+ *
+ * Правку прайса нельзя выкатить атомарно: сайт на GitHub Pages и воркер в
+ * Cloudflare публикуются разными процессами, поэтому существует окно, когда
+ * один артефакт новый, а другой старый. Плюс у посетителя может остаться
+ * вкладка, загруженная ДО выпуска: её HTML и JS уже не обновятся.
+ *
+ * Требование к поведению одно и то же во всех комбинациях: заявка не теряется,
+ * цена из браузера не становится доверенной, а расхождение не проходит молча.
+ *
+ * Матрица (столбцы — что делает воркер):
+ *
+ *  1. новый сайт  + новый воркер → метки совпали      → 201, предупреждения нет;
+ *  2. старый сайт + новый воркер → метки нет/другие   → 201, предупреждение
+ *     «версии разные» в Telegram и в письме;
+ *  3. новый сайт  + старый воркер → см. обратную сторону: старый код
+ *     предупреждать не умеет. Клиент ищет подтверждение цены в ответе
+ *     на заявку и показывает пометку при его отсутствии (тесты сайта).
+ *     Здесь проверяем серверную половину: старый формат запроса (без метки)
+ *     остаётся валидным и обслуживается, а не отвергается 400;
+ *  4. тот же ID, цена подменена клиентом → 201 + предупреждение `browser-price`,
+ *     в уведомлении цена серверная;
+ *  5. открытая до выпуска вкладка: старый HTML с ценой 500 ₽ шлёт цену 500 ₽
+ *     на новый воркер (каталог 1 000 ₽) → 201 + предупреждение, заявка доходит.
+ */
+
+/** Заявка на шаблон с заданными полями шаблона; всё остальное — валидное. */
+function templateLead(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    kind: 'template',
+    name: 'Марина Соколова',
+    phone: '+7 (961) 302-21-12',
+    contact_method: 'telegram',
+    email: 'marina@example.ru',
+    consent: true,
+    consent_version: '2026-11-21',
+    page: 'shablony',
+    idempotency_key: crypto.randomUUID(),
+    honeypot: '',
+    form_started_at: Date.now() - 20_000,
+    template: {
+      id: '23',
+      title: 'ПВТР — Правила внутреннего трудового распорядка',
+      package: 'single',
+      price: 1000,
+      catalog_version: RELAY_CATALOG_VERSION,
+    },
+    ...overrides,
+  };
+}
+
+async function postLead(body: unknown, env: Env = testEnv()): Promise<{ res: Response; json: Record<string, unknown> }> {
+  const res = await worker.fetch(new Request('https://relay.test/leads', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: ORIGIN, 'cf-connecting-ip': '203.0.113.77' },
+    body: JSON.stringify(body),
+  }), env);
+  const json = await res.json().catch(() => ({})) as Record<string, unknown>;
+  return { res, json };
+}
+
+test('матрица: новый сайт + новый воркер — метки совпали, предупреждения нет, заявка доставлена', async () => {
+  const mock = mockChannels();
+  try {
+    const { res, json } = await postLead(templateLead());
+    assert.equal(res.status, 201);
+    assert.equal(json.duplicate, false);
+    assert.deepEqual(json.delivered, { telegram: true, email: true });
+    assert.equal(json.price_verified, true, 'новая доставленная заявка получила подтверждение цены');
+    assert.equal(json.price_notice, undefined, 'при совпавших версиях предупреждения быть не должно');
+
+    const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
+    const mail = mock.calls.find((c) => c.url.includes('api.brevo.com') || c.url.includes('api.resend.com'));
+    assert.ok(tg && mail, 'оба канала должны быть вызваны');
+    for (const out of [String(tg.body.text), JSON.stringify(mail.body)]) {
+      assert.doesNotMatch(out, /Цена расходится с каталогом/, 'ложная тревога при совпавших версиях');
+      assert.match(out, /1\s000\s₽/, 'в уведомлении серверная цена 1 000 ₽');
+    }
+  } finally {
+    mock.restore();
+  }
+});
+
+test('матрица: старый сайт + новый воркер — заявка доставлена, расхождение цены видно без метки', async () => {
+  const mock = mockChannels();
+  try {
+    /* Старая страница метку не присылает вовсе: поле отсутствует. */
+    const body = templateLead();
+    (body.template as Record<string, unknown>).price = 500;
+    delete (body.template as Record<string, unknown>).catalog_version;
+    const { res, json } = await postLead(body);
+    assert.equal(res.status, 201, 'старый формат запроса обязан оставаться валидным');
+    assert.deepEqual(json.delivered, { telegram: true, email: true }, 'заявка не теряется');
+    /* Без метки установлено расхождение цены. Причина остаётся неизвестной. */
+    assert.equal(json.price_notice, 'browser-price');
+    assert.equal(json.price_verified, undefined);
+
+    const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
+    const mail = mock.calls.find((c) => c.url.includes('api.brevo.com') || c.url.includes('api.resend.com'));
+    assert.ok(tg && mail);
+    for (const out of [String(tg.body.text), JSON.stringify(mail.body)]) {
+      assert.match(out, /Цена расходится с каталогом/, 'расхождение не должно проходить молча');
+      assert.match(out, /Страница не передала версию прайса/);
+      assert.doesNotMatch(out, /метки прайса совпали|цену подменили/i);
+      assert.match(out, /1\s000\s₽/, 'в уведомлении цена серверного каталога');
+      /* Старая цена упоминается ТОЛЬКО как «что видел клиент», а не как
+         «цена на сайте (по каталогу)». Иначе Мария назовёт клиенту 1 000 ₽,
+         а тот будет показывать ей 500 ₽ со своего экрана и считать, что его
+         обманывают. */
+      assert.doesNotMatch(
+        out,
+        /(?:Цена на сайте \(по каталогу\)|Цена по каталогу)[^\n]{0,40}500/,
+        'цена из браузера не должна подписываться как цена каталога',
+      );
+    }
+  } finally {
+    mock.restore();
+  }
+});
+
+test('матрица: старый сайт + новый воркер — чужая метка каталога даёт пометку «версии разные»', async () => {
+  const mock = mockChannels();
+  try {
+    const body = templateLead();
+    (body.template as Record<string, unknown>).price = 500;
+    (body.template as Record<string, unknown>).catalog_version = 'deadbeef';
+    const { res, json } = await postLead(body);
+    assert.equal(res.status, 201);
+    assert.equal(json.price_notice, 'catalog-version');
+    assert.equal(json.price_verified, undefined);
+
+    const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
+    assert.ok(tg);
+    assert.match(String(tg.body.text), /другой версии прайса/i);
+    assert.match(String(tg.body.text), /1\s000\s₽/);
+  } finally {
+    mock.restore();
+  }
+});
+
+test('матрица: открытая до выпуска вкладка — старая страница шлёт 500 ₽ на каталог 1 000 ₽, заявка доходит', async () => {
+  const mock = mockChannels();
+  try {
+    /* Worst case: вкладка загружена до выпуска, у неё и цена старая, и метки
+       нет (метка появилась в этом же выпуске). */
+    const body = templateLead();
+    (body.template as Record<string, unknown>).price = 500;
+    delete (body.template as Record<string, unknown>).catalog_version;
+    const { res, json } = await postLead(body);
+    assert.equal(res.status, 201);
+    assert.equal(json.ticket !== undefined, true, 'талон возвращается — человек не остаётся без номера');
+    assert.deepEqual(json.delivered, { telegram: true, email: true });
+    assert.equal(json.price_notice, 'browser-price');
+
+    /* Мария видит и цену по каталогу, и то, что клиент видел другую. */
+    const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
+    assert.ok(tg);
+    const text = String(tg.body.text);
+    assert.match(text, /ПВТР/);
+    assert.match(text, /1\s000\s₽/);
+    assert.match(text, /500\s?₽/, 'видно, какую цену видел клиент — иначе разговор пойдёт вслепую');
+  } finally {
+    mock.restore();
+  }
+});
+
+test('матрица: подмена цены клиентом не становится доверенной и не проходит молча', async () => {
+  const mock = mockChannels();
+  try {
+    const body = templateLead();
+    (body.template as Record<string, unknown>).price = 1;
+    const { res, json } = await postLead(body);
+    assert.equal(res.status, 201);
+    assert.equal(json.price_notice, 'browser-price');
+    assert.equal(json.price_verified, undefined);
+    const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
+    assert.ok(tg);
+    const text = String(tg.body.text);
+    assert.match(text, /1\s000\s₽/, 'в уведомлении цена каталога');
+    assert.doesNotMatch(text, /Цена по каталогу: <b>1 ₽/, 'подменённая цена не подписывается как цена каталога');
+  } finally {
+    mock.restore();
+  }
+});
+
+test('матрица: полный набор — подмена цены и чужая версия каталога тоже видны', async () => {
+  const mock = mockChannels();
+  try {
+    const cheap = templateLead({
+      template: { id: null, title: 'Полный набор из 64 шаблонов', package: 'full', price: 10, catalog_version: RELAY_CATALOG_VERSION },
+    });
+    const first = await postLead(cheap);
+    assert.equal(first.res.status, 201);
+    assert.equal(first.json.price_notice, 'browser-price');
+
+    const wrongVersion = templateLead({
+      template: { id: null, title: 'Полный набор из 64 шаблонов', package: 'full', price: 3500, catalog_version: 'deadbeef' },
+    });
+    const second = await postLead(wrongVersion);
+    assert.equal(second.res.status, 201);
+    assert.equal(second.json.price_notice, 'catalog-version');
+
+    const tg = mock.calls.filter((c) => c.url.includes('api.telegram.org'));
+    assert.equal(tg.length, 2, 'обе заявки доставлены, ни одна не потеряна');
+    for (const call of tg) assert.match(String(call.body.text), /3\s500\s₽/);
+  } finally {
+    mock.restore();
+  }
+});
+
+test('метка каталога: мусор в поле отвергается, отсутствие поля — норма', () => {
+  const base = (extra: Record<string, unknown>): Record<string, unknown> => templateLead({
+    template: {
+      id: '23',
+      title: 'ПВТР — Правила внутреннего трудового распорядка',
+      package: 'single',
+      price: 1000,
+      ...extra,
+    },
+  });
+
+  const noVersion = validateLead(base({}));
+  assert.equal(noVersion.ok, true, 'старая страница без метки должна проходить');
+
+  const good = validateLead(base({ catalog_version: RELAY_CATALOG_VERSION }));
+  assert.equal(good.ok, true);
+  if (good.ok && good.value.kind === 'template') {
+    assert.equal(good.value.template.catalog_version, RELAY_CATALOG_VERSION);
+  }
+
+  const junk = validateLead(base({ catalog_version: '<script>' }));
+  assert.equal(junk.ok, false, 'мусор в метке не должен доходить до уведомления');
+  if (!junk.ok && junk.error === 'validation') {
+    assert.ok(junk.fields['template.catalog_version']);
+  }
+});
+
+test('подтверждение цены требует цену и метку, повтор принятой заявки подтверждение не получает', async () => {
+  const mock = mockChannels();
+  try {
+    const matching = templateLead();
+    assert.equal((await postLead(matching)).json.price_verified, true);
+
+    const duplicate = await postLead(matching);
+    assert.equal(duplicate.res.status, 201);
+    assert.equal(duplicate.json.duplicate, true);
+    assert.equal(duplicate.json.price_verified, undefined);
+
+    for (const field of ['catalog_version', 'price'] as const) {
+      const body = templateLead();
+      delete (body.template as Record<string, unknown>)[field];
+      const { res, json } = await postLead(body);
+      assert.equal(res.status, 201);
+      assert.deepEqual(json.delivered, { telegram: true, email: true });
+      assert.equal(json.price_verified, undefined, `без ${field} подтверждать цену нельзя`);
+    }
+    assert.equal(mock.calls.length, 6, 'три новых заявки доставлены в оба канала');
+  } finally {
+    mock.restore();
+  }
+});
+
+test('метка каталога воркера и сайта считается одинаково', () => {
+  /* Одна и та же реализация импортируется обеими сторонами; тест фиксирует,
+     что метка воркера выведена из того же каталога, а не задана руками. */
+  assert.match(RELAY_CATALOG_VERSION, /^[0-9a-f]{8}$/);
+  const recomputed = computeCatalogVersion(
+    siteCatalog.items.map((it) => ({ id: String(it.id), price: it.price })),
+  );
+  assert.equal(RELAY_CATALOG_VERSION, recomputed);
 });

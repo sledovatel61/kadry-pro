@@ -4,8 +4,10 @@
  *
  * Контракт (на него завязаны клиент сайта и тесты — менять нельзя):
  *   GET  /health             → { ok, service:'kadry-leads', time, telegram, email, emailTo,
- *                               consentVersion, kv, reviews, reviewsKv, reviewsModeration, files }
+ *                               consentVersion, catalogVersion, kv, reviews, reviewsKv, reviewsModeration, files }
  *   POST /leads              → 201 { ticket, status:'accepted', duplicate, delivered{telegram,email} }
+ *                              Для платного шаблона: price_verified:true при совпадении цены и версии
+ *                              либо price_notice при расхождении (поля могут отсутствовать).
  *                              Поле `download` не возвращается никогда: заявка — не оплата.
  *                              400 { error:{ code:'validation'|'bad_json'|'consent_version', message, fields? } }
  *                              422 { error:{ code:'idempotency_legacy', message }, ambiguous:true, ticket }
@@ -31,6 +33,7 @@
  */
 import { validateLead, type LeadPayload } from './validate.ts';
 import { composeTelegram, sendTelegram } from './telegram.ts';
+import { checkTemplatePrice, RELAY_CATALOG_VERSION } from './paid-templates.ts';
 import { emailProvider, sendEmail, DEFAULT_EMAIL_TO } from './email.ts';
 import { mailStatus, markMailOk, markMailFailed } from './mail-status.ts';
 import { handleReview, reviewsHealth, type ReviewsStore } from './reviews.ts';
@@ -380,6 +383,9 @@ async function handleLead(req: Request, env: Env): Promise<Response> {
   }
 
   const ticket = makeTicket();
+  /* Проверка цены доставку не останавливает: заявка дороже, чем спор о цене.
+     Результат уходит в уведомления (через сами каналы) и в ответ клиенту. */
+  const priceCheck = lead.kind === 'template' ? checkTemplatePrice(lead.template) : null;
   const composeOpts = {
     siteName: env.SITE_NAME ?? 'Кадры-Про',
     address: env.SITE_ADDRESS ?? 'Ростов-на-Дону',
@@ -448,6 +454,10 @@ async function handleLead(req: Request, env: Env): Promise<Response> {
        только почта (и наоборот). */
     channels: { telegram: telegramOn, email: emailOn },
     ...(suspicious.length ? { flagged: suspicious } : {}),
+    ...(priceCheck?.mismatch ? { price_notice: priceCheck.mismatch } : {}),
+    /* Подтверждение от Worker, который обработал заявку и доставил её.
+       Повтор, старая версия Worker и неизвестная позиция его не дают. */
+    ...(priceCheck?.verified ? { price_verified: true } : {}),
   }, 201);
 }
 
@@ -486,6 +496,8 @@ export default {
           /* Версия согласия, которую принимает воркер. Сайт видит её здесь и не
              гадает, почему форма получает 400 consent_version. */
           consentVersion: env.CONSENT_VERSION ?? null,
+          /* Метка для контроля выкладки. Форма сверяет цену по ответу на POST. */
+          catalogVersion: RELAY_CATALOG_VERSION,
           kv: Boolean(env.KADRY_KV),
           /* Приём отзывов и подписи файлов: смоук по этим полям понимает, что
              сборка доехала целиком. */

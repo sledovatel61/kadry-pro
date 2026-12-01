@@ -10,8 +10,9 @@
  * документа (юридическая приёмка комплекта автоматикой не подтверждена).
  *
  * Правила безопасности:
- *   1. Название, цена и имя файла берутся ТОЛЬКО из этого серверного списка
- *      (цене и произвольным ссылкам из браузера не доверяем).
+ *   1. Название и имя файла берутся из проверенного серверного списка, цена —
+ *      из общего каталога по ID.
+ *      Цене и произвольным ссылкам из браузера не доверяем.
  *   2. Для всех 64 позиций в уведомление Марии идёт прямая ссылка Google Drive
  *      на редактируемый DOCX (DOCX_DRIVE_LINKS). Ссылка на PDF в фиксированном
  *      коммите публичного GitHub (PAID_TEMPLATES_COMMIT) осталась только
@@ -23,7 +24,9 @@
  *   4. Обе ссылки (и Google Drive, и GitHub) предназначены только для Марии и
  *      НИКОГДА не возвращаются покупателю в ответе /leads.
  */
+import catalog from '../../site/content/templates.json' with { type: 'json' };
 import type { TemplatePackage, TemplateRequest } from './validate.ts';
+import { catalogVersion as catalogVersionOf } from '../../site/src/shared/catalog-version.ts';
 
 export const PAID_TEMPLATES_REPO = 'sledovatel61/kadry-pro';
 
@@ -240,52 +243,145 @@ export const FULL_BUNDLE_OFFER = {
   price: 3500,
 } as const;
 
-export const PAID_TEMPLATES: readonly PaidTemplateEntry[] = [
-  { id: '02', title: 'Срочный трудовой договор', price: 500, filename: '02_Срочный_трудовой_договор.pdf' },
-  { id: '03', title: 'Договор с материальной ответственностью', price: 500, filename: '03_Договор_с_мат_ответственностью.pdf' },
-  { id: '04', title: 'Договор с иностранным гражданином', price: 500, filename: '04_Договор_с_иностранцем.pdf' },
-  { id: '05', title: 'Договор с удалённым сотрудником', price: 500, filename: '05_Договор_с_удаленным.pdf' },
-  { id: '06', title: 'Договор на 0,5 ставки', price: 500, filename: '06_Договор_0_5_ставки.pdf' },
-  { id: '07', title: 'Договор с ненормированным рабочим днём', price: 500, filename: '07_Договор_ненормированный_день.pdf' },
-  { id: '08', title: 'Договор с директором (генеральным директором)', price: 500, filename: '08_Договор_с_директором.pdf' },
-  { id: '09', title: 'Договор с совместителем', price: 500, filename: '09_Договор_с_совместителем.pdf' },
-  { id: '10', title: 'Сезонный трудовой договор', price: 500, filename: '10_Сезонный_трудовой_договор.pdf' },
-  { id: '14', title: 'Приказ об увольнении за прогул', price: 500, filename: '14_Prikaz_ob_uvolnenii_za_progul.pdf' },
-  { id: '15', title: 'Приказ о переводе на другую должность', price: 500, filename: '15_Prikaz_o_perevode_na_druguyu_dolzhnost.pdf' },
-  { id: '16', title: 'Приказ о дисциплинарном взыскании', price: 500, filename: '16_Prikaz_o_disciplinarnom_vzyskanii.pdf' },
-  { id: '18', title: 'Приказ об учебном отпуске', price: 500, filename: '18_Prikaz_o_uchebnom_otpuske.pdf' },
-  { id: '20', title: 'Приказ о временном переводе', price: 500, filename: '20_Prikaz_o_vremennom_perevode.pdf' },
-  { id: '21', title: 'Приказ о командировке', price: 500, filename: '21_Prikaz_o_komandirovke.pdf' },
-  { id: '22', title: 'Приказ о присвоении разряда', price: 500, filename: '22_Prikaz_o_prisvoenii_razryada.pdf' },
-  { id: '23', title: 'ПВТР — Правила внутреннего трудового распорядка', price: 500, filename: '23_ПВТР_Правила_внутреннего_трудового_распорядка.pdf' },
-  { id: '24', title: 'Положение об оплате труда', price: 500, filename: '24_Положение_об_оплате_труда.pdf' },
-  { id: '25', title: 'Положение о премировании', price: 500, filename: '25_Положение_о_премировании.pdf' },
-  { id: '26', title: 'Положение об аттестации персонала', price: 500, filename: '26_Положение_об_аттестации_персонала.pdf' },
-  { id: '28', title: 'Положение о персональных данных ФЗ-152', price: 500, filename: '28_Положение_о_персональных_данных_ФЗ-152.pdf' },
-  { id: '30', title: 'Положение об охране труда', price: 500, filename: '30_Положение_об_охране_труда.pdf' },
-  { id: '31', title: 'Положение о воинском учёте', price: 500, filename: '31_Положение_о_воинском_учете.pdf' },
-  { id: '33', title: 'Должностная инструкция генерального директора', price: 500, filename: '33_Должностная_инструкция_генерального_директора.pdf' },
-  { id: '34', title: 'Должностная инструкция бухгалтера', price: 500, filename: '34_Должностная_инструкция_бухгалтера.pdf' },
-  { id: '35', title: 'Должностная инструкция менеджера по продажам', price: 500, filename: '35_Должностная_инструкция_менеджера_по_продажам.pdf' },
-  { id: '36', title: 'Должностная инструкция администратора', price: 500, filename: '36_Должностная_инструкция_администратора.pdf' },
-  { id: '38', title: 'Должностная инструкция кассира', price: 500, filename: '38_Должностная_инструкция_кассира.pdf' },
-  { id: '39', title: 'Должностная инструкция охранника', price: 500, filename: '39_Должностная_инструкция_охранника.pdf' },
-  { id: '41', title: 'Соглашение о материальной ответственности', price: 500, filename: '41_Соглашение_материальная_ответственность.pdf' },
-  { id: '42', title: 'Соглашение о полной материальной ответственности', price: 500, filename: '42_Соглашение_полная_мат_ответственность.pdf' },
-  { id: '44', title: 'Дополнительное соглашение к трудовому договору', price: 500, filename: '44_Дополнительное_соглашение_к_ТД.pdf' },
-  { id: '45', title: 'Соглашение о расторжении трудового договора', price: 500, filename: '45_Соглашение_о_расторжении_ТД.pdf' },
-  { id: '46', title: 'Соглашение об обучении и отработке', price: 500, filename: '46_Соглашение_об_обучении_и_отработке.pdf' },
-  { id: '48', title: 'Соглашение о дистанционной работе', price: 500, filename: '48_Соглашение_о_дистанционной_работе.pdf' },
-  { id: '52', title: 'Журнал материальной ответственности', price: 500, filename: '52_Журнал_материальной_ответственности.pdf' },
-  { id: '53', title: 'Табель учёта рабочего времени', price: 500, filename: '53_Табель_учёта_рабочего_времени_Т12.pdf' },
-  { id: '54', title: 'Внутренняя карточка работника', price: 500, filename: '54_Личная_карточка_работника_Т2.pdf' },
-  { id: '55', title: 'Воинский учёт: какую форму применять', price: 500, filename: '55_Формы_воинского_учёта_4_6.pdf' },
-  { id: '56', title: 'Контрольный лист СОУТ', price: 500, filename: '56_Карта_СОУТ_спецоценка.pdf' },
-  { id: '59', title: 'Подготовка к проверке ГИТ', price: 500, filename: '59_Памятка_проверка_ГИТ.pdf' },
-  { id: '60', title: 'Памятка ведения воинского учёта', price: 500, filename: '60_Памятка_воинский_учёт.pdf' },
-  { id: '61', title: 'Как подготовить ПВТР', price: 500, filename: '61_Инструкция_ПВТР.pdf' },
-  { id: '62', title: 'Как составить трудовой договор', price: 500, filename: '62_Инструкция_трудовой_договор.pdf' },
+/**
+ * Версия ценового каталога, на которой собран этот воркер.
+ *
+ * Сайт присылает свою метку в `template.catalog_version`. Если метки не
+ * совпали, страница и воркер собраны из разных ревизий прайса — это возможно
+ * только в переходный период (выкатили одно, второе ещё нет) или у посетителя
+ * открыта вкладка, загруженная до выпуска. Цену всё равно берём из серверного
+ * каталога, но расхождение попадает в уведомление Марии: иначе она назовёт
+ * клиенту цену, которой тот не видел, и это выяснится уже в разговоре.
+ */
+export const RELAY_CATALOG_VERSION: string = catalogVersionOf(
+  catalog.items.map((item) => ({ id: String(item.id), price: item.price })),
+);
+
+/** Причина расхождения с серверным каталогом. */
+export type PriceMismatchKind = 'catalog-version' | 'browser-price';
+
+/**
+ * «Нет расхождения» и «цена проверена» различаются. Подтверждение
+ * требует цены известной платной позиции и совпавшей метки в заявке.
+ */
+export interface TemplatePriceCheck {
+  /** Цена по серверному каталогу; null — позиция не подтверждена. */
+  serverPrice: number | null;
+  /** Цена, которую прислала страница; null — не прислала. */
+  browserPrice: number | null;
+  /** Метка каталога из заявки; null — старая страница её не присылает. */
+  browserCatalogVersion: string | null;
+  mismatch: PriceMismatchKind | null;
+  verified: boolean;
+  /** Человеческая формулировка расхождения — уже без ПД. */
+  note: string | null;
+}
+
+function buildPriceNote(
+  kind: PriceMismatchKind,
+  serverPrice: number,
+  browserPrice: number | null,
+  browserCatalogVersion: string | null,
+): string {
+  const server = `${serverPrice.toLocaleString('ru-RU')} ₽`;
+  const browser = browserPrice === null ? 'не указана' : `${browserPrice.toLocaleString('ru-RU')} ₽`;
+  if (kind === 'catalog-version') {
+    return `Страница собрана на другой версии прайса. Цена в заявке: ${browser}. Цена по серверному каталогу: ${server}. Уточните стоимость с клиентом перед оплатой.`;
+  }
+  const version = browserCatalogVersion === null
+    ? 'Страница не передала версию прайса. Возможно, у клиента открыта старая вкладка.'
+    : 'Метки прайса совпали. Проверьте цену на странице.';
+  return `В заявке указано ${browser}, по серверному каталогу — ${server}. ${version} Уточните стоимость с клиентом перед оплатой.`;
+}
+
+/**
+ * Сверка цены заявки с серверным каталогом.
+ *
+ * Ничего не блокирует и не меняет: заявка должна дойти в любом случае, даже
+ * если версии не сошлись. Возвращает только вердикт для уведомления.
+ */
+export function checkTemplatePrice(req: TemplateRequest): TemplatePriceCheck {
+  const browserPrice = req.price ?? null;
+  const browserCatalogVersion = req.catalog_version ?? null;
+  const entry = req.package === 'single' && req.id ? PAID_TEMPLATES_BY_ID.get(req.id) : undefined;
+  const serverPrice = req.package === 'full' ? FULL_BUNDLE_OFFER.price : entry?.price ?? null;
+
+  let mismatch: PriceMismatchKind | null = null;
+  if (serverPrice !== null) {
+    if (browserCatalogVersion !== null && browserCatalogVersion !== RELAY_CATALOG_VERSION) {
+      mismatch = 'catalog-version';
+    } else if (browserPrice !== null && browserPrice !== serverPrice) {
+      mismatch = 'browser-price';
+    }
+  }
+  return {
+    serverPrice,
+    browserPrice,
+    browserCatalogVersion,
+    mismatch,
+    verified: serverPrice !== null && browserPrice === serverPrice && browserCatalogVersion === RELAY_CATALOG_VERSION,
+    note: mismatch && serverPrice !== null
+      ? buildPriceNote(mismatch, serverPrice, browserPrice, browserCatalogVersion)
+      : null,
+  };
+}
+
+const PAID_TEMPLATE_FILES: readonly Omit<PaidTemplateEntry, 'price'>[] = [
+  { id: '02', title: 'Срочный трудовой договор', filename: '02_Срочный_трудовой_договор.pdf' },
+  { id: '03', title: 'Договор с материальной ответственностью', filename: '03_Договор_с_мат_ответственностью.pdf' },
+  { id: '04', title: 'Договор с иностранным гражданином', filename: '04_Договор_с_иностранцем.pdf' },
+  { id: '05', title: 'Договор с удалённым сотрудником', filename: '05_Договор_с_удаленным.pdf' },
+  { id: '06', title: 'Договор на 0,5 ставки', filename: '06_Договор_0_5_ставки.pdf' },
+  { id: '07', title: 'Договор с ненормированным рабочим днём', filename: '07_Договор_ненормированный_день.pdf' },
+  { id: '08', title: 'Договор с директором (генеральным директором)', filename: '08_Договор_с_директором.pdf' },
+  { id: '09', title: 'Договор с совместителем', filename: '09_Договор_с_совместителем.pdf' },
+  { id: '10', title: 'Сезонный трудовой договор', filename: '10_Сезонный_трудовой_договор.pdf' },
+  { id: '14', title: 'Приказ об увольнении за прогул', filename: '14_Prikaz_ob_uvolnenii_za_progul.pdf' },
+  { id: '15', title: 'Приказ о переводе на другую должность', filename: '15_Prikaz_o_perevode_na_druguyu_dolzhnost.pdf' },
+  { id: '16', title: 'Приказ о дисциплинарном взыскании', filename: '16_Prikaz_o_disciplinarnom_vzyskanii.pdf' },
+  { id: '18', title: 'Приказ об учебном отпуске', filename: '18_Prikaz_o_uchebnom_otpuske.pdf' },
+  { id: '20', title: 'Приказ о временном переводе', filename: '20_Prikaz_o_vremennom_perevode.pdf' },
+  { id: '21', title: 'Приказ о командировке', filename: '21_Prikaz_o_komandirovke.pdf' },
+  { id: '22', title: 'Приказ о присвоении разряда', filename: '22_Prikaz_o_prisvoenii_razryada.pdf' },
+  { id: '23', title: 'ПВТР — Правила внутреннего трудового распорядка', filename: '23_ПВТР_Правила_внутреннего_трудового_распорядка.pdf' },
+  { id: '24', title: 'Положение об оплате труда', filename: '24_Положение_об_оплате_труда.pdf' },
+  { id: '25', title: 'Положение о премировании', filename: '25_Положение_о_премировании.pdf' },
+  { id: '26', title: 'Положение об аттестации персонала', filename: '26_Положение_об_аттестации_персонала.pdf' },
+  { id: '28', title: 'Положение о персональных данных ФЗ-152', filename: '28_Положение_о_персональных_данных_ФЗ-152.pdf' },
+  { id: '30', title: 'Положение об охране труда', filename: '30_Положение_об_охране_труда.pdf' },
+  { id: '31', title: 'Положение о воинском учёте', filename: '31_Положение_о_воинском_учете.pdf' },
+  { id: '33', title: 'Должностная инструкция генерального директора', filename: '33_Должностная_инструкция_генерального_директора.pdf' },
+  { id: '34', title: 'Должностная инструкция бухгалтера', filename: '34_Должностная_инструкция_бухгалтера.pdf' },
+  { id: '35', title: 'Должностная инструкция менеджера по продажам', filename: '35_Должностная_инструкция_менеджера_по_продажам.pdf' },
+  { id: '36', title: 'Должностная инструкция администратора', filename: '36_Должностная_инструкция_администратора.pdf' },
+  { id: '38', title: 'Должностная инструкция кассира', filename: '38_Должностная_инструкция_кассира.pdf' },
+  { id: '39', title: 'Должностная инструкция охранника', filename: '39_Должностная_инструкция_охранника.pdf' },
+  { id: '41', title: 'Соглашение о материальной ответственности', filename: '41_Соглашение_материальная_ответственность.pdf' },
+  { id: '42', title: 'Соглашение о полной материальной ответственности', filename: '42_Соглашение_полная_мат_ответственность.pdf' },
+  { id: '44', title: 'Дополнительное соглашение к трудовому договору', filename: '44_Дополнительное_соглашение_к_ТД.pdf' },
+  { id: '45', title: 'Соглашение о расторжении трудового договора', filename: '45_Соглашение_о_расторжении_ТД.pdf' },
+  { id: '46', title: 'Соглашение об обучении и отработке', filename: '46_Соглашение_об_обучении_и_отработке.pdf' },
+  { id: '48', title: 'Соглашение о дистанционной работе', filename: '48_Соглашение_о_дистанционной_работе.pdf' },
+  { id: '52', title: 'Журнал материальной ответственности', filename: '52_Журнал_материальной_ответственности.pdf' },
+  { id: '53', title: 'Табель учёта рабочего времени', filename: '53_Табель_учёта_рабочего_времени_Т12.pdf' },
+  { id: '54', title: 'Внутренняя карточка работника', filename: '54_Личная_карточка_работника_Т2.pdf' },
+  { id: '55', title: 'Воинский учёт: какую форму применять', filename: '55_Формы_воинского_учёта_4_6.pdf' },
+  { id: '56', title: 'Контрольный лист СОУТ', filename: '56_Карта_СОУТ_спецоценка.pdf' },
+  { id: '59', title: 'Подготовка к проверке ГИТ', filename: '59_Памятка_проверка_ГИТ.pdf' },
+  { id: '60', title: 'Памятка ведения воинского учёта', filename: '60_Памятка_воинский_учёт.pdf' },
+  { id: '61', title: 'Как подготовить ПВТР', filename: '61_Инструкция_ПВТР.pdf' },
+  { id: '62', title: 'Как составить трудовой договор', filename: '62_Инструкция_трудовой_договор.pdf' },
 ];
+
+const paidPrices = new Map(catalog.items.filter((item) => !item.free).map((item) => [item.id, item.price]));
+
+export const PAID_TEMPLATES: readonly PaidTemplateEntry[] = PAID_TEMPLATE_FILES.map((entry) => {
+  const price = paidPrices.get(entry.id);
+  if (price === undefined || !Number.isSafeInteger(price) || price <= 0) {
+    throw new Error(`Некорректная цена платного шаблона № ${entry.id}`);
+  }
+  return { ...entry, price };
+});
 
 export const PAID_TEMPLATES_BY_ID: ReadonlyMap<string, PaidTemplateEntry> = new Map(
   PAID_TEMPLATES.map((entry) => [entry.id, entry]),

@@ -28,6 +28,7 @@ const {
   wireLeadForms,
 } = await import('../src/client/leads-form.ts');
 const { wireTemplateModal } = await import('../src/client/template-modal.ts');
+const { catalogVersion: computeCatalogVersion } = await import('../src/shared/catalog-version.ts');
 
 const SITE_DIR = resolve(import.meta.dirname, '..');
 const REPO_ROOT = resolve(SITE_DIR, '..');
@@ -36,6 +37,11 @@ const catalog = JSON.parse(
 ) as {
   items: { id: string; name: string; price: number; free: boolean; file: string | null }[];
 };
+
+/** Метка каталога, на которой собирается страница (та же, что уходит в заявку). */
+const CATALOG_VERSION = computeCatalogVersion(
+  catalog.items.map((item) => ({ id: String(item.id), price: item.price })),
+);
 
 /**
  * Откуда берём собранную страницу.
@@ -84,6 +90,38 @@ function readShablonyCss(): string {
     .map((file) => readFileSync(file, 'utf8'))
     .join('\n');
 }
+
+test('только №23, №24 и №30 стоят 1 000 ₽ в карточке, превью и форме заявки', () => {
+  const { doc, cleanup } = mountShablonyDom();
+  try {
+    for (const item of catalog.items) {
+      const card = doc.querySelector(`#s${item.id}`)!;
+      const button = card.querySelector<HTMLButtonElement>('[data-open-template]');
+      if (item.free) {
+        assert.equal(item.price, 0);
+        assert.equal(button, null);
+        continue;
+      }
+      const expected = ['23', '24', '30'].includes(item.id) ? 1000 : 500;
+      const label = `${expected.toLocaleString('ru-RU')} ₽`;
+      assert.equal(item.price, expected, item.id);
+      assert.equal(card.querySelector('.template-price')?.textContent?.trim(), label, item.id);
+      assert.equal(button?.dataset.templatePrice, String(expected), item.id);
+      card.querySelector<HTMLButtonElement>('[data-open-preview]')!.click();
+      const order = doc.querySelector<HTMLButtonElement>('[data-preview-order]')!;
+      assert.equal(order.textContent, `Оставить заявку · ${label}`, item.id);
+      order.click();
+      assert.equal(doc.querySelector('[data-template-modal-price]')?.textContent, label, item.id);
+      const form = doc.querySelector<HTMLFormElement>('#template-lead-form')!;
+      const selected = JSON.parse(form.dataset.template ?? '{}');
+      assert.equal(selected.id, item.id);
+      assert.equal(selected.price, expected);
+      doc.querySelector<HTMLButtonElement>('[data-close-template]')!.click();
+    }
+  } finally {
+    cleanup();
+  }
+});
 
 function mountShablonyDom() {
   const html = readFileSync(builtShablonyPath, 'utf8');
@@ -142,7 +180,7 @@ test('на собранной /shablony.html у всех 44 платных ка�
       assert.ok(btn, `нет кнопки заявки на платной карточке ${item.id}`);
       assert.equal(btn.dataset.templateId, item.id);
       assert.equal(btn.dataset.templateTitle, item.name);
-      assert.equal(btn.dataset.templatePrice, '500');
+      assert.equal(btn.dataset.templatePrice, String(item.price));
       assert.equal(btn.dataset.templatePackage, 'single');
       assert.equal(card.querySelector('a[download]'), null, 'у платной карточки не должно быть ссылки download');
     }
@@ -197,6 +235,7 @@ test('отправка заявки по платной карточке и пе
         status: 'accepted',
         duplicate: false,
         delivered: n === 1 ? { telegram: true, email: true } : { telegram: true, email: false },
+        price_verified: true,
       }),
       { status: 201, headers: { 'content-type': 'application/json' } },
     );
@@ -231,6 +270,7 @@ test('отправка заявки по платной карточке и пе
       title: 'Срочный трудовой договор',
       package: 'single',
       price: 500,
+      catalog_version: CATALOG_VERSION,
     });
     assert.equal(sentBodies[0].contact_method, 'telegram');
     assert.equal(sentBodies[0].email, 'marina@example.ru');
@@ -263,6 +303,7 @@ test('отправка заявки по платной карточке и пе
       title: 'Табель учёта рабочего времени',
       package: 'single',
       price: 500,
+      catalog_version: CATALOG_VERSION,
     });
     /* Честный статус: во втором ответе email=false, поэтому про почту не обещаем. */
     const title2 = successBox.querySelector('[data-success-title]')?.textContent ?? '';
@@ -292,6 +333,7 @@ test('кнопка полного набора открывает модальн
       title: 'Полный набор из 64 шаблонов',
       package: 'full',
       price: 3500,
+      catalog_version: CATALOG_VERSION,
     });
   } finally {
     cleanup();
@@ -924,3 +966,138 @@ test('неоднозначная старая запись: предупрежд
     cleanup();
   }
 });
+
+/* ------------------------------------------------------------------ */
+/*  Открытая до выпуска вкладка: клиентская половина                    */
+/* ------------------------------------------------------------------ */
+
+test('воркер сообщил о расхождении цены: видны предупреждение и номер принятой заявки', async () => {
+  const { doc, cleanup } = mountShablonyDom();
+  const prevFetch = globalThis.fetch;
+  const sentBodies: Record<string, unknown>[] = [];
+
+  /* Воркер отвечает 201 с `price_notice` — так он сообщает, что цена на
+     странице разошлась с каталогом. Заявка при этом ДОСТАВЛЕНА, поэтому
+     клиент не должен ни скрывать талон, ни выглядеть как ошибка. */
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    sentBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+    return new Response(
+      JSON.stringify({
+        ticket: 'K-1130-0007',
+        status: 'accepted',
+        duplicate: false,
+        delivered: { telegram: true, email: true },
+        price_notice: 'browser-price',
+      }),
+      { status: 201, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const fullBtn = doc.querySelector<HTMLButtonElement>('[data-open-template][data-template-package="full"]');
+    assert.ok(fullBtn);
+    fullBtn.click();
+
+    const form = doc.getElementById('template-lead-form') as HTMLFormElement;
+    (form.querySelector('[name="name"]') as HTMLInputElement).value = 'Олег Орлов';
+    (form.querySelector('[name="phone"]') as HTMLInputElement).value = '+7 961 302-21-12';
+    (form.querySelector('[name="consent"]') as HTMLInputElement).checked = true;
+    form.dispatchEvent(new doc.defaultView!.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 30));
+
+    assert.equal(sentBodies.length, 1, 'заявка должна уйти ровно один раз');
+    const successBox = doc.querySelector<HTMLElement>('[data-lead-success="template-lead-form"]')!;
+    assert.equal(successBox.hidden, false, 'успех показываем: заявка доставлена');
+    assert.match(successBox.textContent ?? '', /K-1130-0007/, 'номер заявки виден человеку');
+    assert.match(
+      successBox.textContent ?? '',
+      /Цену уточнит Мария/i,
+      'о расхождении цены надо сказать прямо, иначе клиент ждёт цену с экрана',
+    );
+  } finally {
+    globalThis.fetch = prevFetch;
+    cleanup();
+  }
+});
+
+function submitTemplate(doc: Document): void {
+  const form = doc.querySelector<HTMLFormElement>('#template-lead-form')!;
+  form.querySelector<HTMLInputElement>('[name="name"]')!.value = 'Тестовый посетитель';
+  form.querySelector<HTMLInputElement>('[name="phone"]')!.value = '+7 (999) 000-00-01';
+  form.querySelector<HTMLInputElement>('[name="consent"]')!.checked = true;
+  form.dispatchEvent(new doc.defaultView!.Event('submit', { bubbles: true, cancelable: true }));
+}
+
+const tap23 = (doc: Document): void => doc.querySelector<HTMLButtonElement>('#s23 [data-open-template]')!.click();
+
+for (const healthFailure of ['rejected', 'pending'] as const) {
+  test(`новая страница / старый воркер: результат заявки не зависит от /health (${healthFailure})`, async (t) => {
+    const { doc, cleanup } = mountShablonyDom();
+    t.after(cleanup);
+    const health = async () => {
+      if (healthFailure === 'rejected') throw new Error('health недоступен');
+      return new Promise<Response>(() => {});
+    };
+    const transport = t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/health')) return health();
+      assert.match(String(input), /\/leads$/);
+      assert.equal(init?.method, 'POST');
+      assert.equal(JSON.parse(String(init?.body)).template.price, 1000);
+      /* Формат ответа прежнего воркера: доставка подтверждена, цена нет. */
+      return Response.json({ ticket: 'K-1130-0008', delivered: { telegram: true, email: true } }, { status: 201 });
+    });
+
+    tap23(doc);
+    const before = doc.querySelector<HTMLElement>('[data-template-price-note]')!;
+    assert.equal(before.hidden, false);
+    assert.match(before.textContent ?? '', /Мария подтвердит стоимость перед оплатой/);
+    assert.equal(transport.mock.callCount(), 0, 'открытие окна не обращается к Worker');
+    submitTemplate(doc);
+    await new Promise((r) => setImmediate(r));
+
+    assert.equal(transport.mock.callCount(), 1, 'заявка доставляется без отдельной проверки /health');
+    const success = doc.querySelector<HTMLElement>('[data-lead-success="template-lead-form"]')!;
+    assert.equal(success.hidden, false);
+    assert.match(success.textContent ?? '', /Сервис заявок не подтвердил цену/);
+    assert.match(success.textContent ?? '', /K-1130-0008/);
+  });
+}
+
+for (const reopen of [false, true]) {
+  test(`Worker откатился после предыдущего подтверждения цены в той же вкладке (переоткрытие: ${reopen})`, async (t) => {
+    const { doc, cleanup } = mountShablonyDom();
+    t.after(cleanup);
+    let currentWorkerConfirmsPrice = true;
+    const transport = t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+      assert.match(String(input), /\/leads$/);
+      return Response.json({
+        ticket: currentWorkerConfirmsPrice ? 'K-1130-0010' : 'K-1130-0011',
+        delivered: { telegram: true, email: true },
+        ...(currentWorkerConfirmsPrice ? { price_verified: true } : {}),
+      }, { status: 201 });
+    });
+    const success = doc.querySelector<HTMLElement>('[data-lead-success="template-lead-form"]')!;
+
+    tap23(doc);
+    submitTemplate(doc);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(success.hidden, false);
+    assert.match(success.textContent ?? '', /K-1130-0010/);
+    assert.doesNotMatch(success.textContent ?? '', /Цену уточнит Мария/i);
+
+    doc.querySelector<HTMLButtonElement>('[data-close-template]')!.click();
+    tap23(doc);
+    currentWorkerConfirmsPrice = false;
+    if (reopen) {
+      doc.querySelector<HTMLButtonElement>('[data-close-template]')!.click();
+      tap23(doc);
+    }
+    submitTemplate(doc);
+    await new Promise((r) => setImmediate(r));
+
+    assert.equal(transport.mock.callCount(), 2);
+    assert.equal(success.hidden, false);
+    assert.match(success.textContent ?? '', /K-1130-0011/);
+    assert.match(success.textContent ?? '', /Сервис заявок не подтвердил цену/);
+  });
+}

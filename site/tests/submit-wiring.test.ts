@@ -80,7 +80,8 @@ test('409 «ключ использован»: ключ крутится и от
   assert.ok(conflictIdx > -1, '409 должен обрабатываться явно');
   const block = leads.slice(conflictIdx, conflictIdx + 400);
   assert.match(block, /idem = makeIdempotencyKey\(\)/, 'после 409 ключ идемпотентности должен обновиться');
-  assert.match(block, /leadsFetch/, 'после смены ключа отправка должна повториться');
+  assert.match(block, /res = await postLead\(\)/, 'после смены ключа отправка должна повториться');
+  assert.match(leads, /const postLead = \(\) => leadsFetch\(/);
 });
 
 test('поля ужимаются до лимитов воркера — заявка не теряется на 400', () => {

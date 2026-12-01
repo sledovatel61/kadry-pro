@@ -30,6 +30,7 @@ on:
     branches: [main]
     paths:
       - 'relay/**'
+      - 'site/content/templates.json'
       - '.github/workflows/relay.yml'
   workflow_dispatch:
     inputs:

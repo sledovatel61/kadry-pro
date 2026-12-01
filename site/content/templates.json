@@ -6,7 +6,6 @@
     "price": 0,
     "file": "/shablony/free-bundle-20.zip"
   },
-  "paid_single_price": 500,
   "items": [
     {
       "id": "01",
@@ -323,7 +322,7 @@
       "description": "Обязательный ЛНА по ст. 189–190 ТК РФ. Адаптируется под специфику компании.",
       "filename": "23_ПВТР_Правила_внутреннего_трудового_распорядка.pdf",
       "free": false,
-      "price": 500,
+        "price": 1000,
       "preview": "/shablony/previews/23.jpg",
       "icon": "📚",
       "file": null,
@@ -337,7 +336,7 @@
       "description": "Системы оплаты, надбавки, доплаты. Строго индивидуально под каждую компанию. Ст. 135 ТК.",
       "filename": "24_Положение_об_оплате_труда.pdf",
       "free": false,
-      "price": 500,
+        "price": 1000,
       "preview": "/shablony/previews/24.jpg",
       "icon": "📚",
       "file": null,
@@ -421,7 +420,7 @@
       "description": "Отраслевые нормы, инструктажи, СОУТ. Высокий риск при нарушении — до 200 000 ₽.",
       "filename": "30_Положение_об_охране_труда.pdf",
       "free": false,
-      "price": 500,
+        "price": 1000,
       "preview": "/shablony/previews/30.jpg",
       "icon": "📚",
       "file": null,

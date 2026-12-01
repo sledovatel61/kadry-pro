@@ -4,8 +4,16 @@ import catalog from '../../content/templates.json';
 import prices from '../../content/prices.json';
 import { OWNER } from '../data/site.ts';
 import { CONSENT_VERSION } from '../shared/leads-endpoint.ts';
+import { catalogVersion } from '../shared/catalog-version.ts';
 
 const categories = [...new Set(catalog.items.map((item) => item.category))];
+/* Метка версии прайса, на которой собрана ЭТА страница. Уходит с каждой
+   заявкой на шаблон: воркер по ней отличает «сайт и воркер из разных ревизий
+   цен / открыта старая вкладка» от совпадающих версий и предупреждает Марию.
+   Саму цену из браузера воркер не подтверждает. */
+const catalogVersionTag = catalogVersion(
+  catalog.items.map((item) => ({ id: String(item.id), price: item.price })),
+);
 const freeCount = catalog.items.filter((item) => item.free).length;
 const paidCount = catalog.items.length - freeCount;
 const previewCount = catalog.items.filter((item) => Boolean(item.preview)).length;
@@ -289,7 +297,7 @@ const itemListJsonLd = {
             <span data-preview-download-label>Скачать DOCX</span> <span aria-hidden="true">↗</span>
           </a>
           <button type="button" class="template-request template-preview__order" data-preview-order>
-            Оставить заявку · 500 ₽
+            Оставить заявку
           </button>
         </div>
       </div>
@@ -301,12 +309,11 @@ const itemListJsonLd = {
       <button type="button" class="template-modal__close" data-close-template aria-label="Закрыть окно">✕</button>
       <div class="template-modal__summary">
         <span class="template-modal__badge" data-template-modal-badge>Платный шаблон</span>
-        <span class="template-modal__price" data-template-modal-price>500 ₽</span>
+        <span class="template-modal__price" data-template-modal-price></span>
       </div>
       <h2 id="template-modal-title" class="template-modal__title" data-template-modal-doc>Заявка на шаблон</h2>
       <p class="template-modal__lead">
-        Оплата на сайте пока не проводится: Мария получит заявку, свяжется с вами,
-        согласует оплату и отправит готовый документ вручную.
+        Оплата на сайте пока не проводится. Мария свяжется с вами и отправит готовый документ вручную.
       </p>
 
       <form
@@ -316,6 +323,7 @@ const itemListJsonLd = {
         data-lead-kind="template"
         data-page="shablony"
         data-consent-version={CONSENT_VERSION}
+        data-catalog-version={catalogVersionTag}
         novalidate
       >
         <div class="form-group">
@@ -401,6 +409,7 @@ const itemListJsonLd = {
         </label>
         <span class="form-error" data-error="consent" hidden></span>
 
+        <p class="template-modal__notice" data-template-price-note>Мария подтвердит стоимость перед оплатой.</p>
         <button type="submit" class="btn btn--primary template-modal__submit">Отправить заявку</button>
         <p class="lead-error" data-lead-error="template-lead-form" role="alert" hidden></p>
       </form>
@@ -838,6 +847,10 @@ const itemListJsonLd = {
   .template-modal__price { font-weight: 800; font-size: 1rem; color: var(--text-primary,#f2f6fb); }
   .template-modal__title { margin: 0 44px 8px 0; font-size: 1.24rem; line-height: 1.3; color: var(--text-primary,#f2f6fb); }
   .template-modal__lead { margin: 0 0 16px; color: var(--text-secondary,#c1cbd8); font-size: .88rem; line-height: 1.55; }
+  /* Пометка «сервис заявок на прежней версии прайса» — заметная, но не
+     тревожная: заявку отправлять можно. */
+  .template-modal__notice { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; font-size: .84rem; line-height: 1.5; color: #fef3c7; background: #eab30824; border: 1px solid rgba(250,204,21,.38); }
+  .template-modal__notice[hidden] { display: none; }
   .template-modal__form { display: grid; gap: 12px; }
   .template-modal__form .form-group { margin: 0; }
   /* 16px на всех полях ввода — защита от принудительного зума iOS Safari */

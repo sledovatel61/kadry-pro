@@ -84,6 +84,10 @@ export interface LeadFormTexts {
   retry: string;
   /** Предупреждение, когда под ключом уже была отправка, но что именно — неизвестно. */
   ambiguous: string;
+  /** Заявка доставлена, но цена на странице разошлась с серверным каталогом. */
+  priceMismatch: string;
+  /** Сервис принял заявку без подтверждения цены. */
+  priceUnverified: string;
 }
 
 export const DEFAULT_TEXTS: LeadFormTexts = {
@@ -100,6 +104,10 @@ export const DEFAULT_TEXTS: LeadFormTexts = {
     'Похоже, эта заявка уже отправлялась раньше — возможно, Мария её получила, '
     + 'но ответ до вас не дошёл. Повторно мы ничего не отправили, чтобы не создать дубль. '
     + 'Если данных в форме ещё нет — напишите или позвоните: +7 (961) 302-21-12.',
+  priceMismatch:
+    'Прайсы на странице и в сервисе заявок могут различаться. Цену уточнит Мария перед оплатой.',
+  priceUnverified:
+    'Сервис заявок не подтвердил цену на странице. Цену уточнит Мария перед оплатой.',
 };
 
 const PHONE_RE = /^\d{11}$/;
@@ -225,9 +233,11 @@ function showSuccess(
   texts: LeadFormTexts,
   download?: string,
   delivered?: { telegram?: boolean; email?: boolean },
+  priceNote?: string,
 ): void {
   clearStrayStatus(form);
   const { title, note } = successText(delivered, texts.success);
+  const finalNote = [note, priceNote].filter(Boolean).join(' ');
   const box = form.parentElement?.querySelector<HTMLElement>('[data-lead-success]')
     ?? document.querySelector<HTMLElement>(`[data-lead-success="${form.id}"]`);
   if (box) {
@@ -239,8 +249,8 @@ function showSuccess(
     if (head) head.textContent = title;
     const noteEl = box.querySelector<HTMLElement>('[data-success-note]');
     if (noteEl) {
-      noteEl.textContent = note;
-      noteEl.hidden = !note;
+      noteEl.textContent = finalNote;
+      noteEl.hidden = !finalNote;
     }
     const no = box.querySelector<HTMLElement>('[data-ticket]');
     if (no) no.textContent = `${texts.ticket}: ${ticket}`;
@@ -264,7 +274,7 @@ function showSuccess(
   line.append(strong);
   const hint = document.createElement('p');
   hint.className = 'hint';
-  hint.textContent = note ? `${note} ${texts.ticket}: ${ticket}` : `${texts.ticket}: ${ticket}`;
+  hint.textContent = finalNote ? `${finalNote} ${texts.ticket}: ${ticket}` : `${texts.ticket}: ${ticket}`;
   fallback.append(line, hint);
   if (download) {
     const a = document.createElement('a');
@@ -339,17 +349,33 @@ function showError(form: HTMLElement, texts: LeadFormTexts, message?: string, wa
   holder.textContent = waitSec ? `${text} ${texts.retry} ${waitSec} с.` : text;
 }
 
-/** Значение шаблона из data-атрибутов кнопки/формы — например, «полный пакет». */
-function dataTemplate(form: HTMLElement): { id: string | null; title: string; pkg: string; price: number | null } | null {
+/**
+ * Значение шаблона из data-атрибутов кнопки/формы — например, «полный пакет».
+ *
+ * `catalogVersion` — метка версии прайса, на которой собрана ЭТА страница
+ * (`data-catalog-version` на форме). Уходит в заявку, чтобы воркер отличил
+ * «сайт и воркер из разных ревизий / открыта старая вкладка» от совпадающих
+ * версий. Цену из браузера воркер всё равно не подтверждает — метка нужна
+ * только для честного предупреждения, а не для расчёта.
+ */
+function dataTemplate(form: HTMLElement): {
+  id: string | null;
+  title: string;
+  pkg: string;
+  price: number | null;
+  catalogVersion: string | null;
+} | null {
   const tpl = form.dataset.template;
   if (!tpl) return null;
   try {
     const parsed = JSON.parse(tpl) as { id?: string; title?: string; package?: string; price?: number };
+    const version = (form.dataset.catalogVersion ?? '').trim();
     return {
       id: parsed.id ?? null,
       title: parsed.title ?? '',
       pkg: parsed.package ?? 'single',
       price: typeof parsed.price === 'number' ? parsed.price : null,
+      catalogVersion: /^[0-9a-f]{8}$/i.test(version) ? version.toLowerCase() : null,
     };
   } catch {
     return null;
@@ -427,12 +453,16 @@ export function buildPayload(form: HTMLFormElement, startedAt: number, idem: str
   if (kind === 'template') {
     const t = dataTemplate(form);
     if (t) {
-      base.template = {
+      const template: Record<string, unknown> = {
         id: t.id,
         title: t.title,
         package: t.pkg,
         price: t.price,
       };
+      /* Метка версии прайса — только если страница её знает. Старая страница
+         поле не шлёт, и это нормально: 400 за него не будет. */
+      if (t.catalogVersion) template.catalog_version = t.catalogVersion;
+      base.template = template;
     }
   }
 
@@ -620,6 +650,16 @@ export function wireLeadForms(options: WireOptions = {}): void {
 
       void (async () => {
         try {
+          /* Сохраняем данные отправки, чтобы пометка относилась к заявке,
+             даже если во время запроса человек открыл другую карточку. */
+          const payload = buildPayload(form, startedAt, idem);
+          const template = payload.template as { package?: string } | undefined;
+          const paidTemplate = template?.package === 'single' || template?.package === 'full';
+          const postLead = () => leadsFetch(leadsUrl('leads'), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ ...payload, idempotency_key: idem }),
+          });
           /* 409 — «ключ уже использован с другими данными»: человек поправил
              телефон или выбрал другой шаблон, а ключ остался прежним. Без этой
              ветки каждый повтор упирался бы в 409 с общим «не получилось» —
@@ -631,18 +671,10 @@ export function wireLeadForms(options: WireOptions = {}): void {
              `error.code = idempotency_legacy`, и мы показываем предупреждение,
              перевыпустив ключ заранее. Иначе при потерянном ответе появлялся
              молчаливый дубль уже доставленной заявки. */
-          let res = await leadsFetch(leadsUrl('leads'), {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(buildPayload(form, startedAt, idem)),
-          });
+          let res = await postLead();
           if (res.status === 409) {
             idem = makeIdempotencyKey();
-            res = await leadsFetch(leadsUrl('leads'), {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(buildPayload(form, startedAt, idem)),
-            });
+            res = await postLead();
           }
           const data = await res.json().catch(() => null) as
             | {
@@ -656,6 +688,10 @@ export function wireLeadForms(options: WireOptions = {}): void {
                 /** Подтверждение каналов от воркера. Может отсутствовать
                  *  у старых сборок — тогда текст остаётся нейтральным. */
                 delivered?: { telegram?: boolean; email?: boolean };
+                /** Цена на странице разошлась с серверным каталогом. */
+                price_notice?: string;
+                /** Цена и метка подтверждены при обработке этой заявки. */
+                price_verified?: boolean;
               }
             | null;
 
@@ -676,6 +712,13 @@ export function wireLeadForms(options: WireOptions = {}): void {
           }
 
           if ((res.status === 201 || res.status === 200) && data?.ticket) {
+            /* Подтверждение приходит от Worker, обработавшего этот POST.
+               У прежней версии и у повтора принятой заявки его нет. */
+            let priceNote: string | undefined;
+            if (paidTemplate) {
+              if (data.price_notice) priceNote = texts.priceMismatch;
+              else if (data.duplicate || data.price_verified !== true) priceNote = texts.priceUnverified;
+            }
             /* Повторная отправка (`duplicate`) доставку не повторяет: заявка
                уже ушла раньше. Показываем тот же экран, но не обещаем каналы. */
             showSuccess(
@@ -684,6 +727,7 @@ export function wireLeadForms(options: WireOptions = {}): void {
               texts,
               data.download,
               data.duplicate ? undefined : data.delivered,
+              priceNote,
             );
             idem = makeIdempotencyKey();
             form.reset();

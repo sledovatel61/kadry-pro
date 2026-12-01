@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { resolve, join, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -28,7 +28,8 @@ export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public
         }
       }
     } else {
-      if (item.price !== 500 || item.file !== null || !item.preview?.startsWith('/shablony/previews/')) errors.push(`${item.id}: платная позиция не должна иметь ссылку на полный файл`);
+      if (!Number.isSafeInteger(item.price) || item.price <= 0) errors.push(`${item.id}: цена платной позиции должна быть положительным целым числом`);
+      if (item.file !== null || !item.preview?.startsWith('/shablony/previews/')) errors.push(`${item.id}: платная позиция не должна иметь ссылку на полный файл`);
       else if (!existsSync(join(publicRoot, item.preview.replace(/^\//, '')))) errors.push(`${item.id}: водяное превью не найдено`);
     }
   }
@@ -46,7 +47,7 @@ export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public
   }
   if (docFiles.length > 0) errors.push(`в публичной сборке запрещены исходные файлы Word (.doc/.docx), найдено: ${docFiles.length}`);
   if (pdfs.length !== 20) errors.push(`в публичной папке должно быть ровно 20 PDF, найдено ${pdfs.length}`);
-  if (pdfs.some((file) => !file.startsWith(join(assetRoot, 'free') + '/'))) errors.push('PDF должен лежать только в каталоге free');
+  if (pdfs.some((file) => !file.startsWith(join(assetRoot, 'free') + sep))) errors.push('PDF должен лежать только в каталоге free');
   const zip = join(assetRoot, 'free-bundle-20.zip');
   if (!existsSync(zip)) errors.push('нет архива free-bundle-20.zip');
   else {
