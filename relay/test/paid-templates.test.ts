@@ -369,7 +369,7 @@ test('все 44 платных ID дают верное название, сер
       const siteItem = siteCatalog.items.find((item) => item.id === entry.id);
       assert.ok(siteItem);
       const expectedPrice = `${siteItem.price.toLocaleString('ru-RU')} ₽`;
-      assert.ok(tgText.includes(`Цена на сайте (по каталогу): <b>${expectedPrice}</b>`));
+      assert.ok(tgText.includes(`Цена по каталогу: <b>${expectedPrice}</b>`));
       assert.doesNotMatch(tgText, /<b>1\s*₽<\/b>/);
       assert.ok(tgText.includes('Алексей Смирнов'));
       assert.ok(tgText.includes('+7 (961) 302-21-12'));
@@ -791,8 +791,8 @@ test('ссылки Google Drive на платные DOCX № 02–10, 14–31, 3
  *  2. старый сайт + новый воркер → метки нет/другие   → 201, предупреждение
  *     «версии разные» в Telegram и в письме;
  *  3. новый сайт  + старый воркер → см. обратную сторону: старый код
- *     предупреждать не умеет, поэтому это закрывает КЛИЕНТ (проверка `/health`
- *     в `site/src/client/catalog-freshness.ts` — покрыта тестами сайта).
+ *     предупреждать не умеет. Клиент ищет подтверждение цены в ответе
+ *     на заявку и показывает пометку при его отсутствии (тесты сайта).
  *     Здесь проверяем серверную половину: старый формат запроса (без метки)
  *     остаётся валидным и обслуживается, а не отвергается 400;
  *  4. тот же ID, цена подменена клиентом → 201 + предупреждение `browser-price`,
@@ -843,6 +843,7 @@ test('матрица: новый сайт + новый воркер — метк
     assert.equal(res.status, 201);
     assert.equal(json.duplicate, false);
     assert.deepEqual(json.delivered, { telegram: true, email: true });
+    assert.equal(json.price_verified, true, 'новая доставленная заявка получила подтверждение цены');
     assert.equal(json.price_notice, undefined, 'при совпавших версиях предупреждения быть не должно');
 
     const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
@@ -857,7 +858,7 @@ test('матрица: новый сайт + новый воркер — метк
   }
 });
 
-test('матрица: старый сайт + новый воркер — метки нет, заявка доставлена и помечена как расхождение версий', async () => {
+test('матрица: старый сайт + новый воркер — заявка доставлена, расхождение цены видно без метки', async () => {
   const mock = mockChannels();
   try {
     /* Старая страница метку не присылает вовсе: поле отсутствует. */
@@ -867,16 +868,17 @@ test('матрица: старый сайт + новый воркер — мет
     const { res, json } = await postLead(body);
     assert.equal(res.status, 201, 'старый формат запроса обязан оставаться валидным');
     assert.deepEqual(json.delivered, { telegram: true, email: true }, 'заявка не теряется');
-    /* Без метки сервер не может отличить «старую вкладку» от «нового сайта без
-       поля», поэтому предупреждает только о расхождении цены — это тот же
-       риск и та же формулировка, что нужна Марии. */
+    /* Без метки установлено расхождение цены. Причина остаётся неизвестной. */
     assert.equal(json.price_notice, 'browser-price');
+    assert.equal(json.price_verified, undefined);
 
     const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
     const mail = mock.calls.find((c) => c.url.includes('api.brevo.com') || c.url.includes('api.resend.com'));
     assert.ok(tg && mail);
     for (const out of [String(tg.body.text), JSON.stringify(mail.body)]) {
       assert.match(out, /Цена расходится с каталогом/, 'расхождение не должно проходить молча');
+      assert.match(out, /Страница не передала версию прайса/);
+      assert.doesNotMatch(out, /метки прайса совпали|цену подменили/i);
       assert.match(out, /1\s000\s₽/, 'в уведомлении цена серверного каталога');
       /* Старая цена упоминается ТОЛЬКО как «что видел клиент», а не как
          «цена на сайте (по каталогу)». Иначе Мария назовёт клиенту 1 000 ₽,
@@ -902,6 +904,7 @@ test('матрица: старый сайт + новый воркер — чуж
     const { res, json } = await postLead(body);
     assert.equal(res.status, 201);
     assert.equal(json.price_notice, 'catalog-version');
+    assert.equal(json.price_verified, undefined);
 
     const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
     assert.ok(tg);
@@ -946,11 +949,12 @@ test('матрица: подмена цены клиентом не станов
     const { res, json } = await postLead(body);
     assert.equal(res.status, 201);
     assert.equal(json.price_notice, 'browser-price');
+    assert.equal(json.price_verified, undefined);
     const tg = mock.calls.find((c) => c.url.includes('api.telegram.org'));
     assert.ok(tg);
     const text = String(tg.body.text);
     assert.match(text, /1\s000\s₽/, 'в уведомлении цена каталога');
-    assert.doesNotMatch(text, /Цена на сайте \(по каталогу\): <b>1 ₽/, 'подменённая цена не подписывается как цена каталога');
+    assert.doesNotMatch(text, /Цена по каталогу: <b>1 ₽/, 'подменённая цена не подписывается как цена каталога');
   } finally {
     mock.restore();
   }
@@ -1005,6 +1009,31 @@ test('метка каталога: мусор в поле отвергается
   assert.equal(junk.ok, false, 'мусор в метке не должен доходить до уведомления');
   if (!junk.ok && junk.error === 'validation') {
     assert.ok(junk.fields['template.catalog_version']);
+  }
+});
+
+test('подтверждение цены требует цену и метку, повтор принятой заявки подтверждение не получает', async () => {
+  const mock = mockChannels();
+  try {
+    const matching = templateLead();
+    assert.equal((await postLead(matching)).json.price_verified, true);
+
+    const duplicate = await postLead(matching);
+    assert.equal(duplicate.res.status, 201);
+    assert.equal(duplicate.json.duplicate, true);
+    assert.equal(duplicate.json.price_verified, undefined);
+
+    for (const field of ['catalog_version', 'price'] as const) {
+      const body = templateLead();
+      delete (body.template as Record<string, unknown>)[field];
+      const { res, json } = await postLead(body);
+      assert.equal(res.status, 201);
+      assert.deepEqual(json.delivered, { telegram: true, email: true });
+      assert.equal(json.price_verified, undefined, `без ${field} подтверждать цену нельзя`);
+    }
+    assert.equal(mock.calls.length, 6, 'три новых заявки доставлены в оба канала');
+  } finally {
+    mock.restore();
   }
 });
 

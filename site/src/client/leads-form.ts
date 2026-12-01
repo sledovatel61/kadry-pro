@@ -86,6 +86,8 @@ export interface LeadFormTexts {
   ambiguous: string;
   /** Заявка доставлена, но цена на странице разошлась с серверным каталогом. */
   priceMismatch: string;
+  /** Сервис принял заявку без подтверждения цены. */
+  priceUnverified: string;
 }
 
 export const DEFAULT_TEXTS: LeadFormTexts = {
@@ -102,13 +104,10 @@ export const DEFAULT_TEXTS: LeadFormTexts = {
     'Похоже, эта заявка уже отправлялась раньше — возможно, Мария её получила, '
     + 'но ответ до вас не дошёл. Повторно мы ничего не отправили, чтобы не создать дубль. '
     + 'Если данных в форме ещё нет — напишите или позвоните: +7 (961) 302-21-12.',
-  /* Заявка принята (201), но воркер увидел расхождение цены с каталогом:
-     страница собрана из другой ревизии прайса, либо у посетителя открыта
-     вкладка, загруженная до выпуска. Заявка при этом ДОСТАВЛЕНА — поэтому
-     это не ошибка, а уточнение; цену называет Мария. */
   priceMismatch:
-    'Заявка ушла, номер ниже. Цену уточнит Мария: у вас на экране могла '
-    + 'остаться прежняя — обновите страницу, чтобы увидеть актуальную.',
+    'Прайсы на странице и в сервисе заявок могут различаться. Цену уточнит Мария перед оплатой.',
+  priceUnverified:
+    'Сервис заявок не подтвердил цену на странице. Цену уточнит Мария перед оплатой.',
 };
 
 const PHONE_RE = /^\d{11}$/;
@@ -234,17 +233,11 @@ function showSuccess(
   texts: LeadFormTexts,
   download?: string,
   delivered?: { telegram?: boolean; email?: boolean },
-  priceMismatch?: boolean,
+  priceNote?: string,
 ): void {
   clearStrayStatus(form);
   const { title, note } = successText(delivered, texts.success);
-  /* Расхождение цены: заявку не трогаем и успех не отменяем — только
-     добавляем строку. Молчать нельзя: человек видел одну цифру, Мария
-     назовёт другую. Обещать конкретную цену клиенту мы не можем, поэтому
-     текст отправляет его к Марии и к обновлению страницы. */
-  const finalNote = priceMismatch
-    ? [note, texts.priceMismatch].filter(Boolean).join(' ')
-    : note;
+  const finalNote = [note, priceNote].filter(Boolean).join(' ');
   const box = form.parentElement?.querySelector<HTMLElement>('[data-lead-success]')
     ?? document.querySelector<HTMLElement>(`[data-lead-success="${form.id}"]`);
   if (box) {
@@ -657,6 +650,16 @@ export function wireLeadForms(options: WireOptions = {}): void {
 
       void (async () => {
         try {
+          /* Сохраняем данные отправки, чтобы пометка относилась к заявке,
+             даже если во время запроса человек открыл другую карточку. */
+          const payload = buildPayload(form, startedAt, idem);
+          const template = payload.template as { package?: string } | undefined;
+          const paidTemplate = template?.package === 'single' || template?.package === 'full';
+          const postLead = () => leadsFetch(leadsUrl('leads'), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ ...payload, idempotency_key: idem }),
+          });
           /* 409 — «ключ уже использован с другими данными»: человек поправил
              телефон или выбрал другой шаблон, а ключ остался прежним. Без этой
              ветки каждый повтор упирался бы в 409 с общим «не получилось» —
@@ -668,18 +671,10 @@ export function wireLeadForms(options: WireOptions = {}): void {
              `error.code = idempotency_legacy`, и мы показываем предупреждение,
              перевыпустив ключ заранее. Иначе при потерянном ответе появлялся
              молчаливый дубль уже доставленной заявки. */
-          let res = await leadsFetch(leadsUrl('leads'), {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(buildPayload(form, startedAt, idem)),
-          });
+          let res = await postLead();
           if (res.status === 409) {
             idem = makeIdempotencyKey();
-            res = await leadsFetch(leadsUrl('leads'), {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(buildPayload(form, startedAt, idem)),
-            });
+            res = await postLead();
           }
           const data = await res.json().catch(() => null) as
             | {
@@ -695,6 +690,8 @@ export function wireLeadForms(options: WireOptions = {}): void {
                 delivered?: { telegram?: boolean; email?: boolean };
                 /** Цена на странице разошлась с серверным каталогом. */
                 price_notice?: string;
+                /** Цена и метка подтверждены при обработке этой заявки. */
+                price_verified?: boolean;
               }
             | null;
 
@@ -715,6 +712,13 @@ export function wireLeadForms(options: WireOptions = {}): void {
           }
 
           if ((res.status === 201 || res.status === 200) && data?.ticket) {
+            /* Подтверждение приходит от Worker, обработавшего этот POST.
+               У прежней версии и у повтора принятой заявки его нет. */
+            let priceNote: string | undefined;
+            if (paidTemplate) {
+              if (data.price_notice) priceNote = texts.priceMismatch;
+              else if (data.duplicate || data.price_verified !== true) priceNote = texts.priceUnverified;
+            }
             /* Повторная отправка (`duplicate`) доставку не повторяет: заявка
                уже ушла раньше. Показываем тот же экран, но не обещаем каналы. */
             showSuccess(
@@ -723,9 +727,7 @@ export function wireLeadForms(options: WireOptions = {}): void {
               texts,
               data.download,
               data.duplicate ? undefined : data.delivered,
-              /* Повтор (`duplicate`) цены не подтверждает: заявка уже была
-                 доставлена раньше, и предупреждать сейчас не о чем. */
-              data.duplicate ? false : Boolean(data.price_notice),
+              priceNote,
             );
             idem = makeIdempotencyKey();
             form.reset();

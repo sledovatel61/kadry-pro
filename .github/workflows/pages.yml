@@ -30,10 +30,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # fetch-depth: 0 — история нужна sitemap.xml: lastmod берётся из даты
-      # коммита, тронувшего файл страницы, а не из даты сборки. На мелком
-      # checkout `git log -- <путь>` отдаёт только HEAD, и все адреса получали
-      # бы одну дату.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

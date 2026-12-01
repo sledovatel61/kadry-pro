@@ -115,7 +115,7 @@ export function composeEmail(lead: LeadPayload, ticket: string, opts: EmailOpts)
     rows.push(['Шаблон', `${resolved.title}${resolved.id ? ` (ID: ${resolved.id})` : ''}`]);
     rows.push(['Пакет', PACKAGE_LABEL[lead.template.package] ?? lead.template.package]);
     rows.push([
-      'Цена на сайте (по каталогу)',
+      'Цена по каталогу',
       resolved.price !== null ? rub(resolved.price) : 'не подтверждена (неизвестный ID)',
     ]);
     /* Расхождение с тем, что человек видел на экране. Ставим отдельной строкой

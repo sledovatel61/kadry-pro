@@ -313,14 +313,8 @@ const itemListJsonLd = {
       </div>
       <h2 id="template-modal-title" class="template-modal__title" data-template-modal-doc>Заявка на шаблон</h2>
       <p class="template-modal__lead">
-        Оплата на сайте пока не проводится: Мария получит заявку, свяжется с вами,
-        согласует оплату и отправит готовый документ вручную.
+        Оплата на сайте пока не проводится. Мария свяжется с вами и отправит готовый документ вручную.
       </p>
-      {/* Появляется, только если сервис заявок отвечает на прежней версии
-          прайса (или не отвечает о версии): тогда он может назвать Марии
-          прежнюю цену. Заявку не блокируем — текст просто снимает ожидание
-          «названная здесь цена окончательная». */}
-      <p class="template-modal__notice" data-catalog-stale hidden></p>
 
       <form
         id="template-lead-form"
@@ -415,6 +409,7 @@ const itemListJsonLd = {
         </label>
         <span class="form-error" data-error="consent" hidden></span>
 
+        <p class="template-modal__notice" data-template-price-note>Мария подтвердит стоимость перед оплатой.</p>
         <button type="submit" class="btn btn--primary template-modal__submit">Отправить заявку</button>
         <p class="lead-error" data-lead-error="template-lead-form" role="alert" hidden></p>
       </form>

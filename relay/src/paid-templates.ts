@@ -257,25 +257,12 @@ export const RELAY_CATALOG_VERSION: string = catalogVersionOf(
   catalog.items.map((item) => ({ id: String(item.id), price: item.price })),
 );
 
-/** Причина, по которой версии не совпали — для текста уведомления. */
-export type PriceMismatchKind = 'catalog-version' | 'browser-price' | 'position';
+/** Причина расхождения с серверным каталогом. */
+export type PriceMismatchKind = 'catalog-version' | 'browser-price';
 
 /**
- * Расхождение цены между страницей и сервером.
- *
- * Три разных случая, и путать их нельзя:
- *
- *   `catalog-version` — страница прислала другую метку каталога. Значит,
- *     сайт и воркер из разных ревизий прайса. Цена сервера верна для неё
- *     самой, но клиент видел другое.
- *
- *   `browser-price` — метка совпала, а присланная цена отличается от серверной.
- *     Это либо подмена запроса, либо поломка разметки. Цене из браузера мы не
- *     доверяем: показываем серверную и говорим об этом прямо.
- *
- *   `position` — позиция не подтверждена каталогом (неизвестный ID, полный
- *     набор). Цены для сверки нет, поэтому и сверять нечего; отдельный случай,
- *     чтобы не выдавать «не знаю» за «совпало».
+ * «Нет расхождения» и «цена проверена» различаются. Подтверждение
+ * требует цены известной платной позиции и совпавшей метки в заявке.
  */
 export interface TemplatePriceCheck {
   /** Цена по серверному каталогу; null — позиция не подтверждена. */
@@ -285,24 +272,26 @@ export interface TemplatePriceCheck {
   /** Метка каталога из заявки; null — старая страница её не присылает. */
   browserCatalogVersion: string | null;
   mismatch: PriceMismatchKind | null;
+  verified: boolean;
   /** Человеческая формулировка расхождения — уже без ПД. */
   note: string | null;
 }
 
 function buildPriceNote(
   kind: PriceMismatchKind,
-  serverPrice: number | null,
+  serverPrice: number,
   browserPrice: number | null,
+  browserCatalogVersion: string | null,
 ): string {
-  const server = serverPrice === null ? 'не подтверждена' : `${serverPrice.toLocaleString('ru-RU')} ₽`;
+  const server = `${serverPrice.toLocaleString('ru-RU')} ₽`;
   const browser = browserPrice === null ? 'не указана' : `${browserPrice.toLocaleString('ru-RU')} ₽`;
   if (kind === 'catalog-version') {
-    return `Страница собрана на другой версии прайса, чем воркер: у клиента на экране ${browser}, серверный каталог даёт ${server}. Цену из браузера не подтверждаем — назовите цену по каталогу и, если клиент возразит, обновите страницу (кэш/старая вкладка).`;
+    return `Страница собрана на другой версии прайса. Цена в заявке: ${browser}. Цена по серверному каталогу: ${server}. Уточните стоимость с клиентом перед оплатой.`;
   }
-  if (kind === 'browser-price') {
-    return `Присланная из браузера цена (${browser}) не совпала с серверным каталогом (${server}). Версия каталога совпадает, значит цену подменили или в разметке ошибка. В уведомлении — цена по каталогу.`;
-  }
-  return `Позиция не подтверждена серверным каталогом (цена в заявке: ${browser}) — сверить цену не с чем, назовите её по каталогу сами.`;
+  const version = browserCatalogVersion === null
+    ? 'Страница не передала версию прайса. Возможно, у клиента открыта старая вкладка.'
+    : 'Метки прайса совпали. Проверьте цену на странице.';
+  return `В заявке указано ${browser}, по серверному каталогу — ${server}. ${version} Уточните стоимость с клиентом перед оплатой.`;
 }
 
 /**
@@ -312,53 +301,28 @@ function buildPriceNote(
  * если версии не сошлись. Возвращает только вердикт для уведомления.
  */
 export function checkTemplatePrice(req: TemplateRequest): TemplatePriceCheck {
-  const browserPrice = req.price === null || req.price === undefined ? null : req.price;
+  const browserPrice = req.price ?? null;
   const browserCatalogVersion = req.catalog_version ?? null;
-
-  if (req.package === 'full') {
-    /* Полный набор — фиксированная серверная цена. Сверяем её так же, как
-       одиночную позицию: подмена «10 ₽» не должна проходить молча. */
-    const mismatch = browserPrice !== null && browserPrice !== FULL_BUNDLE_OFFER.price
-      ? 'browser-price'
-      : browserCatalogVersion !== null && browserCatalogVersion !== RELAY_CATALOG_VERSION
-        ? 'catalog-version'
-        : null;
-    return {
-      serverPrice: FULL_BUNDLE_OFFER.price,
-      browserPrice,
-      browserCatalogVersion,
-      mismatch,
-      note: mismatch ? buildPriceNote(mismatch, FULL_BUNDLE_OFFER.price, browserPrice) : null,
-    };
-  }
-
   const entry = req.package === 'single' && req.id ? PAID_TEMPLATES_BY_ID.get(req.id) : undefined;
-  if (!entry) {
-    return {
-      serverPrice: null,
-      browserPrice,
-      browserCatalogVersion,
-      mismatch: null,
-      note: null,
-    };
+  const serverPrice = req.package === 'full' ? FULL_BUNDLE_OFFER.price : entry?.price ?? null;
+
+  let mismatch: PriceMismatchKind | null = null;
+  if (serverPrice !== null) {
+    if (browserCatalogVersion !== null && browserCatalogVersion !== RELAY_CATALOG_VERSION) {
+      mismatch = 'catalog-version';
+    } else if (browserPrice !== null && browserPrice !== serverPrice) {
+      mismatch = 'browser-price';
+    }
   }
-
-  /* Порядок проверок важен: сначала версия каталога. Если сайт и воркер из
-     разных ревизий, расхождение цены — следствие, и незачем называть его
-     подменой. */
-  const mismatch: PriceMismatchKind | null =
-    browserCatalogVersion !== null && browserCatalogVersion !== RELAY_CATALOG_VERSION
-      ? 'catalog-version'
-      : browserPrice !== null && browserPrice !== entry.price
-        ? 'browser-price'
-        : null;
-
   return {
-    serverPrice: entry.price,
+    serverPrice,
     browserPrice,
     browserCatalogVersion,
     mismatch,
-    note: mismatch ? buildPriceNote(mismatch, entry.price, browserPrice) : null,
+    verified: serverPrice !== null && browserPrice === serverPrice && browserCatalogVersion === RELAY_CATALOG_VERSION,
+    note: mismatch && serverPrice !== null
+      ? buildPriceNote(mismatch, serverPrice, browserPrice, browserCatalogVersion)
+      : null,
   };
 }
 

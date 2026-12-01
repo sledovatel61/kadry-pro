@@ -113,7 +113,7 @@ export function composeTelegram(lead: LeadPayload, ticket: string, opts: Compose
       `\nШаблон: <b>${esc(resolved.title)}</b>${resolved.id ? ` (ID: <code>${esc(resolved.id)}</code>)` : ''}`,
       `\nПакет: <b>${PACKAGE_LABEL[t.package] ?? esc(t.package)}</b>`,
       resolved.price !== null
-        ? `\nЦена на сайте (по каталогу): <b>${rub(resolved.price)}</b>`
+        ? `\nЦена по каталогу: <b>${rub(resolved.price)}</b>`
         : '\nЦена по каталогу: <b>не подтверждена (неизвестный ID)</b>',
       lead.email ? `\nПочта: ${esc(lead.email)}` : '',
       lead.message ? `\nКомментарий: ${esc(lead.message)}` : '',
