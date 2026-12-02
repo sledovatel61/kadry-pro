@@ -265,6 +265,24 @@ document.addEventListener('DOMContentLoaded', function () {
     if (tabBtn) tabBtn.click();
   }
 
+  /* Предвыбор услуги из адреса: /contact.html?service=templates.
+     Отсюда приходит кнопка «Задать вопрос» на /shablony.html — раньше параметр
+     не читался, и человек попадал на форму с пустым «Выберите услугу», хотя
+     шёл с конкретной темой. Подставляем ТОЛЬКО если такое значение реально
+     есть среди option: List доступных услуг — единственный источник правды,
+     и неизвестное значение (устаревшая ссылка, чужая метка) не должно
+     выбирать ничего и ничего не ломать. */
+  var serviceParam = urlParams.get('service');
+  if (serviceParam) {
+    var serviceSelect = document.querySelector('form[data-lead-form] select[name="service"]');
+    if (serviceSelect) {
+      var serviceOption = Array.prototype.find.call(serviceSelect.options, function (opt) {
+        return opt.value === serviceParam;
+      });
+      if (serviceOption) serviceSelect.value = serviceParam;
+    }
+  }
+
   // 🟢 АККОРДЕОН (FAQ)
 document.querySelectorAll('.accordion-header').forEach(function(header) {
   header.addEventListener('click', function(e) {
