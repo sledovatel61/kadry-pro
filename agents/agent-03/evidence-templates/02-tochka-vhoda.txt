@@ -1,0 +1,2 @@
+Точка входа в собранном /shablony.html:
+  href="/contact.html?service=templates"  текст: «Задать вопрос»

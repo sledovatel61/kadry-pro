@@ -1,0 +1,3 @@
+Фрагмент собранного бандла Base (автовыбор из ?service=):
+
+get("service");if(j){var G=document.querySelector('form[data-lead-form] select[name="service"]');if(G){var xe=Array.prototype.find.call(G.options,function(l){return l.value===j});xe&&(G.value=j)}}document.querySelectorAll(".accordion-
