@@ -5,6 +5,7 @@
  * не приходилось смотреть в два места. Разметка — HTML, текст пишут люди с
  * улицы, поэтому всё экранируется.
  */
+import { requestTypeLabel } from './request-type.ts';
 import type { LeadPayload, TemplatePackage } from './validate.ts';
 import type { ReviewPayload } from './reviews-validate.ts';
 import { checkTemplatePrice, resolveTemplateNotice, templateHandoffNote } from './paid-templates.ts';
@@ -133,6 +134,10 @@ export function composeTelegram(lead: LeadPayload, ticket: string, opts: Compose
     ].join('');
   }
 
+  /* Подпись типа обращения берём из серверного словаря: клиент присылает
+     только код. Нет кода или он неизвестен — строки в уведомлении нет. */
+  const requestType = requestTypeLabel(lead.request_type);
+
   return [
     lead.kind === 'subscribe' ? '✉️ <b>Заявка из статьи</b>' : '💬 <b>Заявка с сайта</b>',
     warn,
@@ -140,6 +145,9 @@ export function composeTelegram(lead: LeadPayload, ticket: string, opts: Compose
     lead.company ? `\nКомпания: ${esc(lead.company)}` : '',
     lead.email ? `\nПочта: ${esc(lead.email)}` : '',
     lead.service ? `\nУслуга: ${esc(lead.service)}` : '',
+    /* Тип обращения — русской подписью по словарю на сервере. Клиент шлёт
+       код; неизвестный код подписи не имеет и строку не создаёт. */
+    requestType ? `\nТип обращения: ${esc(requestType)}` : '',
     lead.message ? `\nСообщение: ${esc(lead.message)}` : '',
     page,
     consent,

@@ -402,7 +402,7 @@ function pageSlug(): string {
  * человек видел пустоту или общий «не получилось». Ужимаем на клиенте: длинный
  * текст лучше обрежется, чем потеряет заявку.
  */
-const LIMIT = { name: 60, email: 120, company: 120, service: 80, message: 2000, honeypot: 200 } as const;
+const LIMIT = { name: 60, email: 120, company: 120, service: 80, request_type: 32, message: 2000, honeypot: 200 } as const;
 
 const clip = (value: string, max: number): string => (value.length > max ? value.slice(0, max) : value);
 
@@ -412,6 +412,11 @@ export function buildPayload(form: HTMLFormElement, startedAt: number, idem: str
   const email = clip(fieldValue(form, 'email'), LIMIT.email);
   const company = clip(fieldValue(form, 'company'), LIMIT.company);
   const service = clip(fieldValue(form, 'service'), LIMIT.service);
+  /* Тип обращения из радиогруппы «Тип обращения» на /contact.html.
+     Отправляем КОД (consultation / subscription / single / urgent), а не
+     подпись: код стабилен, подпись меняется без последствий для данных,
+     и переводить её в русский — дело воркера, а не браузера. */
+  const requestType = clip(fieldValue(form, 'request_type'), LIMIT.request_type);
   const message = clip(fieldValue(form, 'message') || fieldValue(form, 'comment'), LIMIT.message);
   const kind = (form.dataset.leadKind as LeadKind) || 'consult';
 
@@ -443,6 +448,7 @@ export function buildPayload(form: HTMLFormElement, startedAt: number, idem: str
   if (email) base.email = email;
   if (company) base.company = company;
   if (service) base.service = service;
+  if (requestType) base.request_type = requestType;
   if (message) base.message = message;
 
   if (kind === 'calculator') {

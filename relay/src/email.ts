@@ -14,6 +14,7 @@
  * `/health` показывает `email: null`. Секреты задаются в GitHub (Settings →
  * Secrets): их прокидывает workflow `.github/workflows/relay.yml`.
  */
+import { requestTypeLabel } from './request-type.ts';
 import type { LeadPayload, TemplatePackage } from './validate.ts';
 import type { ReviewPayload } from './reviews-validate.ts';
 import { fmtPhone } from './telegram.ts';
@@ -134,6 +135,8 @@ export function composeEmail(lead: LeadPayload, ticket: string, opts: EmailOpts)
     if (lead.company) rows.push(['Компания', lead.company]);
     if (lead.email) rows.push(['Почта', lead.email]);
     if (lead.service) rows.push(['Услуга', lead.service]);
+    const requestType = requestTypeLabel(lead.request_type);
+    if (requestType) rows.push(['Тип обращения', requestType]);
     if (lead.message) rows.push(['Сообщение', lead.message]);
   }
 
