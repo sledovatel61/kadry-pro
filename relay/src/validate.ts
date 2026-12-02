@@ -15,6 +15,8 @@
  * нормализуется в `+7XXXXXXXXXX`. Бот получает 201 и ничего не отправляет.
  */
 
+import { isRequestType } from './request-type.ts';
+
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SLUG_RE = /^[a-z0-9][a-z0-9_\-/]{1,59}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-zA-Zа-яА-Я]{2,}$/;
@@ -51,6 +53,12 @@ export interface LeadBase {
    */
   honeypot_hidden?: boolean;
   form_started_at?: number;
+  /**
+   * Тип обращения с формы контактов. Необязателен: старые заявки приходят
+   * без него. Хранится КОД, подпись выводится в уведомлении через
+   * `requestTypeLabel()`. Неизвестный код отбрасывается, заявка проходит.
+   */
+  request_type?: string | null;
 }
 
 export interface CalcSummary {
@@ -215,6 +223,11 @@ export function validateLead(body: unknown): Validated {
   if (email && !isValidEmail(email)) bad('email', 'Почта: name@example.ru');
   const company = optText('company', 120, 'Компания');
   const service = optText('service', 80, 'Услуга');
+  /* Необязательный код типа обращения. Неизвестное значение НЕ роняет
+     заявку: терять контакт человека из-за незнакомого кода нельзя.
+     Просто не сохраняем его — подписи для него всё равно нет. */
+  const requestTypeRaw = optText('request_type', 32, 'Тип обращения');
+  const request_type = isRequestType(requestTypeRaw) ? requestTypeRaw : null;
   const message = optText('message', 2000, 'Сообщение');
 
   if (kind === 'consult' || kind === 'subscribe') {
@@ -327,6 +340,6 @@ export function validateLead(body: unknown): Validated {
 
   return {
     ok: true,
-    value: { ...base, kind: kind as 'consult' | 'subscribe', message, company, email, service },
+    value: { ...base, kind: kind as 'consult' | 'subscribe', message, company, email, service, ...(request_type ? { request_type } : {}) },
   };
 }
