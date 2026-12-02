@@ -90,4 +90,5 @@
 
 - Ветка: `arena/136ddcbc-kadry-pro` (active).
 - База: `ba0e4323be0830816704a2e9a6b9c13449b4cf38`.
-- Полный SHA коммита отчёта и ссылка на файл будут добавлены после фиксации этого отчёта в ветке.
+- Коммит, в котором впервые добавлен отчёт: `ea37bd1b588d85a8bf44283a3d82f98e886e5612`.
+- Ссылка на файл в этом коммите: [SEO-DEMAND-RESEARCH.md](https://github.com/sledovatel61/kadry-pro/blob/ea37bd1b588d85a8bf44283a3d82f98e886e5612/agents/agent-02/SEO-DEMAND-RESEARCH.md).
