@@ -303,6 +303,194 @@ test('сброс возвращает фокус в поиск, а не теря
   }
 });
 
+/* --- Поиск «е/ё» -------------------------------------------------------------
+   Отдельный блок: в каталоге документы называются «Приказ о приёме на работу»
+   и «Табель учёта рабочего времени», а люди набирают «прием» и «учета» —
+   клавиши «ё» на клавиатуре часто нет, а копируют формулировки из разных
+   источников. До правки такой запрос давал «Показано 0 из 64 документов» на
+   существующий документ, то есть выглядел как «такого документа нет».
+
+   Тесты проверяют не внутреннюю функцию norm(), а поведение страницы: какие
+   карточки остались видимыми и что написано в счётчике. Слова и ожидаемые
+   карточки берутся из каталога, чтобы тест не разошёлся с содержимым. */
+
+/** Карточки каталога, у которых в названии есть «ё» — материал для проверки. */
+const YO_ITEMS = catalog.items.filter((item) => `${item.name} ${item.description}`.includes('ё'));
+const YO_NAMES = YO_ITEMS.map((item) => item.name);
+
+test('«е/ё»: материал для проверки действительно есть в каталоге', () => {
+  assert.ok(
+    YO_NAMES.includes('Приказ о приёме на работу'),
+    `в каталоге должен быть «Приказ о приёме на работу», найдено: ${YO_NAMES.join(' | ')}`,
+  );
+  assert.ok(
+    YO_NAMES.includes('Табель учёта рабочего времени'),
+    `в каталоге должен быть «Табель учёта рабочего времени», найдено: ${YO_NAMES.join(' | ')}`,
+  );
+});
+
+test('«е/ё»: «приказ о приеме на работу» находит «Приказ о приёме на работу»', () => {
+  const page = mount();
+  try {
+    page.type('приказ о приеме на работу');
+    const ids = page.visibleIds();
+    assert.deepEqual(ids, ['11'], 'запрос без «ё» находит карточку № 11');
+    assert.equal(page.text('#template-results').trim(), `Показано 1 из ${TOTAL} документов`);
+    assert.equal(page.doc.querySelector<HTMLElement>('#template-empty')?.hidden, true, 'пустое состояние не показано');
+  } finally {
+    page.cleanup();
+  }
+});
+
+test('«е/ё»: «приказ о приёме на работу» с «ё» находит ту же карточку', () => {
+  const page = mount();
+  try {
+    page.type('приказ о приёме на работу');
+    assert.deepEqual(page.visibleIds(), ['11'], 'запрос с «ё» даёт тот же результат');
+    assert.equal(page.text('#template-results').trim(), `Показано 1 из ${TOTAL} документов`);
+  } finally {
+    page.cleanup();
+  }
+});
+
+test('«е/ё»: «табель учета рабочего времени» находит «Табель учёта рабочего времени»', () => {
+  const page = mount();
+  try {
+    page.type('табель учета рабочего времени');
+    assert.deepEqual(page.visibleIds(), ['53'], 'запрос без «ё» находит карточку № 53');
+    assert.equal(page.text('#template-results').trim(), `Показано 1 из ${TOTAL} документов`);
+  } finally {
+    page.cleanup();
+  }
+});
+
+test('«е/ё»: «табель учёта рабочего времени» с «ё» находит ту же карточку', () => {
+  const page = mount();
+  try {
+    page.type('табель учёта рабочего времени');
+    assert.deepEqual(page.visibleIds(), ['53'], 'запрос с «ё» даёт тот же результат');
+    assert.equal(page.text('#template-results').trim(), `Показано 1 из ${TOTAL} документов`);
+  } finally {
+    page.cleanup();
+  }
+});
+
+test('«е/ё»: в обе стороны — написание «ё» в запросе не сужает выдачу', () => {
+  /* Обратный случай важен отдельно: раньше «работал» только вариант с «ё»,
+     потому что «ё» была в тексте карточки. Теперь оба варианта равны, и
+     свёртка не должна случайно сломать «ё»-запрос. */
+  const pairs = [
+    ['приказ о приеме на работу', 'приказ о приёме на работу'],
+    ['табель учета рабочего времени', 'табель учёта рабочего времени'],
+  ];
+  for (const [withoutYo, withYo] of pairs) {
+    const page = mount();
+    try {
+      page.type(withoutYo);
+      const a = page.visibleIds();
+      page.type(withYo);
+      const b = page.visibleIds();
+      assert.deepEqual(a, b, `«${withoutYo}» и «${withYo}» дают одинаковую выдачу`);
+      assert.ok(a.length > 0, `«${withoutYo}» находит хотя бы одну карточку`);
+    } finally {
+      page.cleanup();
+    }
+  }
+});
+
+test('«е/ё»: регистр не мешает — «ПРИКАЗ О ПРИЕМЕ НА РАБОТУ» и с «Ё»', () => {
+  const variants = [
+    'ПРИКАЗ О ПРИЕМЕ НА РАБОТУ',
+    'Приказ о Приеме на Работу',
+    'ПРИКАЗ О ПРИЁМЕ НА РАБОТУ',
+    'пРиКаЗ о ПрИёМе На РаБоТу',
+  ];
+  for (const variant of variants) {
+    const page = mount();
+    try {
+      page.type(variant);
+      assert.deepEqual(page.visibleIds(), ['11'], `вариант «${variant}» находит карточку № 11`);
+    } finally {
+      page.cleanup();
+    }
+  }
+});
+
+test('«е/ё»: лишние пробелы вокруг запроса не ломают поиск', () => {
+  const page = mount();
+  try {
+    page.type('   приказ о приеме на работу   ');
+    assert.deepEqual(page.visibleIds(), ['11'], 'trim по-прежнему работает вместе со свёрткой «ё»');
+  } finally {
+    page.cleanup();
+  }
+});
+
+test('«е/ё»: складывается с фильтром типа доступа', () => {
+  /* Карточка № 11 бесплатная: с «Бесплатные» она видна, с «Платные» — нет.
+     Запрос без «ё» должен вести себя так же, как с «ё». */
+  const free = catalog.items.find((item) => item.id === '11');
+  assert.equal(free?.free, true, 'карточка № 11 бесплатная — иначе тест ниже бессмыслен');
+
+  const page = mount();
+  try {
+    page.type('приказ о приеме на работу');
+    assert.deepEqual(page.visibleIds(), ['11']);
+
+    page.click('[data-access="free"]');
+    assert.deepEqual(page.visibleIds(), ['11'], 'бесплатные + запрос без «ё»');
+
+    page.click('[data-access="paid"]');
+    assert.deepEqual(page.visibleIds(), [], 'среди платных этого документа нет');
+    assert.equal(page.text('#template-results').trim(), `Показано 0 из ${TOTAL} документов`);
+
+    /* Тип доступа не сбросился от ввода запроса и наоборот. */
+    assert.equal(page.doc.querySelector('[data-access="paid"]')?.getAttribute('aria-pressed'), 'true');
+    assert.equal(page.doc.querySelector<HTMLInputElement>('#template-search')?.value, 'приказ о приеме на работу');
+  } finally {
+    page.cleanup();
+  }
+});
+
+test('«е/ё»: складывается с фильтром категории', () => {
+  /* «Приказы» — категория карточки № 11; «Табель…» лежит в «Журналы и формы». */
+  const page = mount();
+  try {
+    page.click('[data-filter="Приказы"]');
+    page.type('приказ о приеме на работу');
+    assert.deepEqual(page.visibleIds(), ['11'], 'категория «Приказы» + запрос без «ё»');
+
+    page.type('табель учета рабочего времени');
+    assert.deepEqual(page.visibleIds(), [], 'табель не в «Приказах» — выдача пуста по категории');
+
+    page.click('[data-filter="Журналы и формы"]');
+    assert.deepEqual(page.visibleIds(), ['53'], 'категория «Журналы и формы» + «учета» без «ё»');
+    assert.equal(page.doc.querySelector('[data-filter="Журналы и формы"]')?.getAttribute('aria-pressed'), 'true');
+  } finally {
+    page.cleanup();
+  }
+});
+
+test('«е/ё»: пустая выдача по-прежнему возможна, сброс возвращает всё', () => {
+  /* Свёртка «ё» не должна превращать поиск в «находит всё всегда». */
+  const page = mount();
+  try {
+    page.type('ъъъъъ такого документа точно нет');
+    assert.equal(page.visibleIds().length, 0, 'бессмысленный запрос ничего не находит');
+    assert.equal(page.doc.querySelector<HTMLElement>('#template-empty')?.hidden, false);
+    assert.equal(page.doc.querySelector<HTMLButtonElement>('#template-reset')?.hidden, false);
+
+    page.type('приказ о приеме на работу');
+    assert.deepEqual(page.visibleIds(), ['11'], 'после неудачного запроса находит по «е/ё»');
+
+    page.click('#template-reset');
+    assert.equal(page.visibleIds().length, TOTAL, 'сброс возвращает весь каталог');
+    assert.equal(page.text('#template-results').trim(), `Показано ${TOTAL} из ${TOTAL} документов`);
+  } finally {
+    page.cleanup();
+  }
+});
+
 test('клавиатура: кнопки — настоящие button, доступны с Tab и срабатывают с Enter/Space', () => {
   const page = mount();
   try {
