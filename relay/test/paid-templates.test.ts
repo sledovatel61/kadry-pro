@@ -626,8 +626,12 @@ test('полный пакет (package: full): сервер ставит цен�
     assert.match(out, /Полный набор из 64 шаблонов/);
     assert.match(out, /3\D?500\s*₽/);
     assert.doesNotMatch(out, /<b>10\s*₽<\/b>|: 10\s*₽/);
+    // Старый PDF-архив изъят из выдачи: ни ссылки, ни имени файла в уведомлении.
     assert.doesNotMatch(out, /githubusercontent|email-bundle\.zip|free-bundle-20\.zip/i);
     assert.match(out, /архива полного пакета \(64 документа\) в GitHub нет/i);
+    // Задание Марии не должно обещать готовый архив: комплект собирается вручную.
+    assert.match(out, /соберите комплект вручную/i);
+    assert.doesNotMatch(out, /скачайте архив|ссылка на архив/i);
   }
 });
 
