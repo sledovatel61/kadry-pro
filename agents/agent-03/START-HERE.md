@@ -1,7 +1,7 @@
 # Задача 8 — точка входа для оркестратора
 
 **Ветка:** `paid-kit-64` · **PR:** [#27](https://github.com/sledovatel61/kadry-pro/pull/27) ·
-**HEAD:** `353fb1d32f7c099b431ab9b2ae25eae5deb86794` ·
+**HEAD:** взять командой `git rev-parse HEAD` в ветке (SHA меняется с каждым коммитом и не дублируется здесь намеренно)
 **Состояние:** OPEN, MERGEABLE/CLEAN, **не влит и не задеплоен**. `main` = `74d5c01`.
 
 ## Как забрать и прочитать
@@ -9,7 +9,7 @@
 ```bash
 git clone --branch paid-kit-64 --single-branch https://github.com/sledovatel61/kadry-pro.git
 cd kadry-pro
-git log --oneline -1        # ожидается f3e5203
+git log --oneline -1        # последний коммит ветки
 cat agents/agent-03/START-HERE.md          # этот файл
 cat agents/agent-03/PAID-KIT-64-DOCX.md    # полный отчёт, 559 строк
 ```
