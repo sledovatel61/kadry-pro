@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, join, sep } from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { auditFreeBundle, hasBundleLink } from './retire-free-bundle.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public')) {
@@ -12,7 +12,7 @@ export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public
   const paid = (catalog?.items ?? []).filter((item) => !item.free);
   if (free.length !== 20 || paid.length !== 44) errors.push(`ожидаются 20 бесплатных и 44 платных, сейчас ${free.length}/${paid.length}`);
   if (new Set((catalog?.items ?? []).map((item) => item.id)).size !== 64) errors.push('id шаблонов должны быть уникальны');
-  if (catalog?.bundle?.file !== '/shablony/free-bundle-20.zip') errors.push('неверный адрес бесплатного архива');
+  if ('file' in (catalog?.bundle ?? {})) errors.push('у бесплатного набора не должно быть ZIP-архива: выдаём DOCX по одному');
   for (const item of catalog?.items ?? []) {
     if (item.free) {
       if (item.price !== 0 || !item.file?.startsWith('/shablony/free/')) {
@@ -48,13 +48,23 @@ export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public
   if (docFiles.length > 0) errors.push(`в публичной сборке запрещены исходные файлы Word (.doc/.docx), найдено: ${docFiles.length}`);
   if (pdfs.length !== 20) errors.push(`в публичной папке должно быть ровно 20 PDF, найдено ${pdfs.length}`);
   if (pdfs.some((file) => !file.startsWith(join(assetRoot, 'free') + sep))) errors.push('PDF должен лежать только в каталоге free');
-  const zip = join(assetRoot, 'free-bundle-20.zip');
-  if (!existsSync(zip)) errors.push('нет архива free-bundle-20.zip');
-  else {
-    try {
-      const members = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
-      if (members.length !== 20 || members.some((name) => !name.toLowerCase().endsWith('.pdf'))) errors.push('архив должен содержать только 20 бесплатных PDF');
-    } catch { errors.push('не удалось проверить содержимое ZIP'); }
+  /* Старый PDF-архив изъят из выдачи. Проверка ТОЛЬКО сообщает о проблеме:
+     ничего не удаляет и не переписывает — удаление делается явно командой
+     `npm run bundle:retire`. Отдельные бесплатные DOCX/PDF не трогаем. */
+  const repoRoot = resolve(publicRoot, '..', '..');
+  for (const problem of auditFreeBundle({ repo: repoRoot, site: resolve(publicRoot, '..') })) {
+    errors.push(problem);
+  }
+  /* Ни одна исходная страница не должна снова ссылаться на архив: иначе после
+     сборки появится ссылка на несуществующий файл. */
+  const pagesDir = resolve(root, 'src', 'pages');
+  if (existsSync(pagesDir)) {
+    for (const name of readdirSync(pagesDir)) {
+      if (!/\.astro$/i.test(name)) continue;
+      if (hasBundleLink(readFileSync(join(pagesDir, name), 'utf8'))) {
+        errors.push(`${name}: снова ссылается на изъятый архив free-bundle-20.zip`);
+      }
+    }
   }
   const previewDir = join(assetRoot, 'previews');
   const previews = existsSync(previewDir) ? readdirSync(previewDir).filter((name) => /\.jpe?g$/i.test(name)) : [];
@@ -75,6 +85,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (schema.$schema !== 'https://json-schema.org/draft/2020-12/schema') throw new Error('JSON Schema draft 2020-12 is not declared');
     const result = checkTemplateCatalog(catalog);
     if (!result.ok) { console.error('Каталог шаблонов не прошёл проверку:\n- ' + result.errors.join('\n- ')); process.exitCode = 1; }
-    else console.log(`Шаблоны проверены: ${result.free} бесплатных PDF, ${result.paid} платных позиций (${result.previews} JPG-превью), в ZIP — бесплатные документы.`);
+    else console.log(`Шаблоны проверены: ${result.free} бесплатных PDF, ${result.paid} платных позиций (${result.previews} JPG-превью), PDF-архива в выдаче нет (проверено, ничего не изменялось).`);
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

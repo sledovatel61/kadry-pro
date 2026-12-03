@@ -16,6 +16,7 @@
     "root:export": "node scripts/export-root.mjs",
     "check:root": "node scripts/export-root.mjs --check-only",
     "preview:export": "node scripts/export-subfolder-preview.mjs",
+    "bundle:retire": "node scripts/retire-free-bundle.mjs",
     "check:pages": "node scripts/check-pages.mjs --dir pages-dist",
     "check:links": "node scripts/check-pages.mjs --dir pages-dist",
     "check:media": "node scripts/check-media-budget.mjs",

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkTemplateCatalog } from '../scripts/check-templates.mjs';
+import { auditFreeBundle, hasBundleLink, rewriteBundleLinks } from '../scripts/retire-free-bundle.mjs';
 
 const catalog = JSON.parse(readFileSync(new URL('../content/templates.json', import.meta.url), 'utf8'));
 
@@ -30,9 +31,32 @@ test('платным позициям доступны только водяны
   assert.equal(catalog.items.filter((item) => item.free && item.file).length, 20);
 });
 
-test('архив содержит только бесплатный набор, платёжных заглушек нет', () => {
+test('проверка шаблонов ничего не удаляет и не переписывает: только сообщает о проблеме', () => {
+  /* Граница проверка/изменение. `check:templates` обязан быть чистым: удаление
+     архива — явная команда `npm run bundle:retire`, а не побочный эффект. */
+  assert.equal(typeof auditFreeBundle, 'function');
+  const before = readFileSync(new URL('../src/pages/shablony.astro', import.meta.url), 'utf8');
+  assert.deepEqual(auditFreeBundle(), []);
+  const after = readFileSync(new URL('../src/pages/shablony.astro', import.meta.url), 'utf8');
+  assert.equal(after, before, 'проверка не должна менять исходники');
+});
+
+test('ссылки на изъятый архив распознаются и переписываются на заглушку', () => {
+  const broken = '<a href="/shablony/free-bundle-20.zip">скачать</a>';
+  assert.equal(hasBundleLink(broken), true);
+  assert.equal(hasBundleLink('<a href="/shablony.html">каталог</a>'), false);
+  const fixed = rewriteBundleLinks(broken);
+  assert.doesNotMatch(fixed, /free-bundle-20\.zip/);
+  /* Заглушка — это каталог с index.html; имя 410 — не HTTP-статус, а адрес. */
+  assert.match(fixed, /\/shablony\/gone\//);
+});
+
+test('PDF-архив изъят из выдачи, платёжных заглушек нет', () => {
+  /* Архив отдаёт PDF, а витрина выдаёт те же документы редактируемым DOCX.
+     Прямой ссылки на архив быть не должно: иначе человек получает PDF. */
   const page = readFileSync(new URL('../src/pages/shablony.astro', import.meta.url), 'utf8');
-  assert.match(page, /free-bundle-20\.zip/);
+  assert.doesNotMatch(page, /free-bundle-20\.zip/);
+  assert.equal(catalog.bundle.file, undefined);
   const placeholders = new RegExp(['YOUR_', '(?:YOOMONEY_WALLET|TINKOFF_LINK)', '|email-bundle', '\\.zip'].join(''), 'i');
   assert.doesNotMatch(page, placeholders);
 });

@@ -101,7 +101,10 @@ const itemListJsonLd = {
       <p class="eyebrow">Практические материалы · 2026</p>
       <h1>Кадровые документы<br /><span>для реальной работы</span></h1>
       <p class="templates-hero__lead">Каталог из {catalog.items.length} документов: {freeCount} бесплатно, ещё {paidCount} можно предварительно посмотреть по водяной копии первой страницы.</p>
-      <div class="templates-hero__actions"><a class="templates-primary" href="/shablony/free-bundle-20.zip" download>Скачать бесплатный набор из 20</a><a class="templates-secondary" href="#catalog"><span>Выбрать документ</span> <span aria-hidden="true">↓</span></a></div>
+      <!-- «Весь набор» открывает ту же форму заявки, что и карточки, с package=full:
+           Мария получает заявку с названием набора и ценой из каталога, а не
+           общий вопрос через контактную страницу. Ссылки на архив здесь нет. -->
+      <div class="templates-hero__actions"><a class="templates-primary" href="#catalog">Выбрать документ</a><button type="button" class="templates-secondary template-bundle-btn" data-open-template data-template-title={bundle64Name} data-template-price={String(bundle64Price)} data-template-package="full" aria-haspopup="dialog"><span>Весь набор · {bundle64Price.toLocaleString('ru-RU')} ₽</span></button></div>
       <div class="templates-proof"><span><b>20</b> бесплатных шаблонов</span><span><b>{previewCount}</b> водяных превью</span><span><b>0</b> платных PDF в открытой папке</span></div>
     </div>
     <!-- Вместо одинокого кружка «КП» — композиция «Кобальт × Аврора»:

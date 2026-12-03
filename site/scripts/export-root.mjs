@@ -106,7 +106,13 @@ async function cleanPaidRootTemplates(freeNames) {
   for (const entry of await readdir(rootShablony, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const name = entry.name;
-    if (name === 'free-bundle-20.zip') continue;
+    /* PDF-архив изъят из выдачи. Экспорт — часть сборки, поэтому старый файл
+       из корня выкладки убирается здесь. Сама проверка (`--check-only`) ничего
+       не удаляет: она лишь сообщает, что архив вернулся. */
+    if (name === 'free-bundle-20.zip') {
+      await rm(join(rootShablony, name), { force: true });
+      continue;
+    }
     if (name.toLowerCase().endsWith('.pdf') && (freeNames.has(name) || name in LEGACY_FREE_ALIASES)) {
       keptFree += 1;
       continue;
@@ -326,6 +332,9 @@ async function verifyRoot() {
   const leakedPaid = rootPdfs.filter((name) => !freeNames.has(name) && !legacyNames.has(name));
   if (leakedPaid.length) {
     problems.push(`в /shablony/ остались платные PDF (${leakedPaid.length}): ${leakedPaid[0]}…`);
+  }
+  if (existsSync(join(REPO, 'shablony/free-bundle-20.zip'))) {
+    problems.push('в /shablony/ вернулся изъятый архив free-bundle-20.zip');
   }
   if (existsSync(join(REPO, 'shablony/email-bundle.zip'))) {
     problems.push('в /shablony/ остался закрытый архив email-bundle.zip');
