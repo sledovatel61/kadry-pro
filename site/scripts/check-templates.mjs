@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { retireFreeBundle } from './retire-free-bundle.mjs';
+import { auditFreeBundle, hasBundleLink } from './retire-free-bundle.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public')) {
@@ -48,13 +48,24 @@ export function checkTemplateCatalog(catalog, publicRoot = resolve(root, 'public
   if (docFiles.length > 0) errors.push(`в публичной сборке запрещены исходные файлы Word (.doc/.docx), найдено: ${docFiles.length}`);
   if (pdfs.length !== 20) errors.push(`в публичной папке должно быть ровно 20 PDF, найдено ${pdfs.length}`);
   if (pdfs.some((file) => !file.startsWith(join(assetRoot, 'free') + sep))) errors.push('PDF должен лежать только в каталоге free');
-  /* Старый PDF-архив изъят из выдачи. Проверка сама изолирует остатки (это
-     идемпотентно), а затем убеждается, что архив не вернулся ни в сборку, ни
-     в корень публикации. Отдельные бесплатные DOCX/PDF не трогаем. */
-  retireFreeBundle();
+  /* Старый PDF-архив изъят из выдачи. Проверка ТОЛЬКО сообщает о проблеме:
+     ничего не удаляет и не переписывает — удаление делается явно командой
+     `npm run bundle:retire`. Отдельные бесплатные DOCX/PDF не трогаем. */
   const repoRoot = resolve(publicRoot, '..', '..');
-  if (existsSync(join(assetRoot, 'free-bundle-20.zip'))) errors.push('вернулся изъятый архив free-bundle-20.zip');
-  if (existsSync(join(repoRoot, 'shablony', 'free-bundle-20.zip'))) errors.push('архив free-bundle-20.zip остался в корне публикации');
+  for (const problem of auditFreeBundle({ repo: repoRoot, site: resolve(publicRoot, '..') })) {
+    errors.push(problem);
+  }
+  /* Ни одна исходная страница не должна снова ссылаться на архив: иначе после
+     сборки появится ссылка на несуществующий файл. */
+  const pagesDir = resolve(root, 'src', 'pages');
+  if (existsSync(pagesDir)) {
+    for (const name of readdirSync(pagesDir)) {
+      if (!/\.astro$/i.test(name)) continue;
+      if (hasBundleLink(readFileSync(join(pagesDir, name), 'utf8'))) {
+        errors.push(`${name}: снова ссылается на изъятый архив free-bundle-20.zip`);
+      }
+    }
+  }
   const previewDir = join(assetRoot, 'previews');
   const previews = existsSync(previewDir) ? readdirSync(previewDir).filter((name) => /\.jpe?g$/i.test(name)) : [];
   const expectedPreviews = (catalog?.items ?? []).filter((item) => item.preview !== null).length;
@@ -74,6 +85,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (schema.$schema !== 'https://json-schema.org/draft/2020-12/schema') throw new Error('JSON Schema draft 2020-12 is not declared');
     const result = checkTemplateCatalog(catalog);
     if (!result.ok) { console.error('Каталог шаблонов не прошёл проверку:\n- ' + result.errors.join('\n- ')); process.exitCode = 1; }
-    else console.log(`Шаблоны проверены: ${result.free} бесплатных PDF, ${result.paid} платных позиций (${result.previews} JPG-превью), PDF-архив изъят из выдачи.`);
+    else console.log(`Шаблоны проверены: ${result.free} бесплатных PDF, ${result.paid} платных позиций (${result.previews} JPG-превью), PDF-архива в выдаче нет (проверено, ничего не изменялось).`);
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

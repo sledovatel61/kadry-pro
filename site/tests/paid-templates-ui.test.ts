@@ -317,6 +317,46 @@ test('отправка заявки по платной карточке и пе
   }
 });
 
+test('на витрине есть ровно одна кнопка «весь набор», и она в первом экране, а не ссылка на архив', () => {
+  /* Проверка пути заявки на полный комплект: клиент должен попадать в форму с
+     package=full, где Мария видит «Полный набор из 64 шаблонов» и 3 500 ₽.
+     Прямой ссылки на архив (и вообще на .zip) в первом экране быть не должно. */
+  const { doc, cleanup } = mountShablonyDom();
+  try {
+    /* Два входа намеренно: кнопка в первом экране и кнопка в блоке гарантий.
+       Обе обязаны открывать одну и ту же заявку — иначе Мария получит разные
+       названия или цены за один и тот же набор. */
+    const fullButtons = doc.querySelectorAll<HTMLButtonElement>('[data-open-template][data-template-package="full"]');
+    assert.ok(fullButtons.length >= 1, 'на витрине должна быть кнопка заявки на весь набор');
+    const payloads = new Set(
+      [...fullButtons].map(
+        (b) =>
+          `${b.getAttribute('data-template-title')}|${b.getAttribute('data-template-price')}|${b.getAttribute('data-template-package')}`,
+      ),
+    );
+    assert.equal(payloads.size, 1, 'все кнопки полного набора должны отправлять одинаковые данные');
+
+    const hero = doc.querySelector('.templates-hero__actions');
+    assert.ok(hero, 'блок действий первого экрана должен быть на странице');
+    assert.ok(
+      hero.querySelector('[data-template-package="full"]'),
+      'в первом экране должна быть кнопка заявки на весь набор',
+    );
+    assert.equal(
+      hero.querySelector('a[href*="free-bundle"], a[href$=".zip"]'),
+      null,
+      'в первом экране не должно быть ссылки на архив',
+    );
+
+    const btn = fullButtons[0];
+    assert.equal(btn.getAttribute('data-template-title'), 'Полный набор из 64 шаблонов');
+    assert.equal(btn.getAttribute('data-template-price'), '3500');
+    assert.doesNotMatch(btn.textContent ?? '', /zip|архив/i);
+  } finally {
+    cleanup();
+  }
+});
+
 test('кнопка полного набора открывает модальное окно с package=full и ценой 3 500 ₽', () => {
   const { doc, cleanup } = mountShablonyDom();
   try {

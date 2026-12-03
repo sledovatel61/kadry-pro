@@ -106,8 +106,9 @@ async function cleanPaidRootTemplates(freeNames) {
   for (const entry of await readdir(rootShablony, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const name = entry.name;
-    /* PDF-архив изъят из выдачи: если он ещё лежит в корне (например, после
-       старой сборки), убираем его вместе с платными PDF. */
+    /* PDF-архив изъят из выдачи. Экспорт — часть сборки, поэтому старый файл
+       из корня выкладки убирается здесь. Сама проверка (`--check-only`) ничего
+       не удаляет: она лишь сообщает, что архив вернулся. */
     if (name === 'free-bundle-20.zip') {
       await rm(join(rootShablony, name), { force: true });
       continue;
