@@ -183,7 +183,10 @@ async function main() {
       continue;
     }
     available.delete(row.md5);
-    matched.push({ name: `${String(row.num).padStart(2, '0')}-${row.name}`, buffer: hit.buffer });
+    // Имя уже начинается с номера (01_…) — префикс не дублируем.
+    const prefix = String(row.num).padStart(2, '0');
+    const name = row.name.startsWith(`${prefix}_`) ? row.name : `${prefix}-${row.name}`;
+    matched.push({ name, buffer: hit.buffer });
     totalBytes += size;
   }
 

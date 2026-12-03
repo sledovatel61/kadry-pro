@@ -13,7 +13,8 @@
  *   1. Убирает архив из публичной папки сборки (`site/public/shablony/`) —
  *      значит, он больше не попадает в `pages-dist` и в корень публикации.
  *   2. Приводит корень и `preview/` (артефакты выкладки, не источник) к тому
- *      же состоянию: архива нет, адрес закрыт `410.html` с `noindex`.
+ *      же состоянию: архива нет, адрес закрыт страницей-заглушкой `410.html` с `noindex`
+ *      (GitHub Pages отдаёт её с кодом 200 — это заглушка, не HTTP 410).
  *   3. Переписывает прямые ссылки на архив в собранных HTML на `410.html`,
  *      чтобы не осталось битых ссылок.
  *
@@ -64,7 +65,7 @@ const GONE_HTML = `<!DOCTYPE html>
 
 const GONE_ROBOTS = 'User-agent: *\nDisallow: /\n';
 
-/** Прямые ссылки на архив — и относительные, и абсолютные — ведём на 410. */
+/** Прямые ссылки на архив — и относительные, и абсолютные — ведём на заглушку. */
 export function rewriteBundleLinks(html) {
   return html.replace(/(?:https?:\/\/[^"'\s)]+)?\/shablony\/free-bundle-20\.zip/g, GONE_URL);
 }
@@ -81,7 +82,7 @@ function walkHtml(dir, visit) {
 /**
  * Изолирует архив. Возвращает счётчики для логов и тестов.
  * `site/public` — только удаление (это источник сборки), корень и preview
- * дополнительно получают 410-страницу с noindex.
+ * дополнительно получают страницу-заглушку с noindex.
  */
 export function retireFreeBundle({ repo = REPO, site = SITE } = {}) {
   const zipDirs = [join(site, 'public', 'shablony'), join(repo, 'shablony'), join(repo, 'preview', 'shablony')];
@@ -128,7 +129,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exitCode = 1;
   } else {
     console.log(
-      `✓ PDF-архив изолирован: удалено копий ${removed.length}, переписано страниц ${rewritten.length}, адрес закрыт ${GONE_URL} (410 + noindex).`,
+      `✓ PDF-архив изолирован: удалено копий ${removed.length}, переписано страниц ${rewritten.length}, адрес закрыт заглушкой ${GONE_URL} (noindex, код 200).`,
     );
   }
 }
