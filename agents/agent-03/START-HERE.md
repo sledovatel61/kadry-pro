@@ -1,7 +1,7 @@
 # Задача 8 — точка входа для оркестратора
 
 **Ветка:** `paid-kit-64` · **PR:** [#27](https://github.com/sledovatel61/kadry-pro/pull/27) ·
-**HEAD:** см. `git log --oneline -1` в ветке ·
+**HEAD:** `0e549143714b64c2cf0db0b9ddca7a94fb201f6b` ·
 **Состояние:** OPEN, MERGEABLE/CLEAN, **не влит и не задеплоен**. `main` = `74d5c01`.
 
 ## Как забрать и прочитать
