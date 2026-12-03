@@ -30,9 +30,12 @@ test('платным позициям доступны только водяны
   assert.equal(catalog.items.filter((item) => item.free && item.file).length, 20);
 });
 
-test('архив содержит только бесплатный набор, платёжных заглушек нет', () => {
+test('PDF-архив изъят из выдачи, платёжных заглушек нет', () => {
+  /* Архив отдаёт PDF, а витрина выдаёт те же документы редактируемым DOCX.
+     Прямой ссылки на архив быть не должно: иначе человек получает PDF. */
   const page = readFileSync(new URL('../src/pages/shablony.astro', import.meta.url), 'utf8');
-  assert.match(page, /free-bundle-20\.zip/);
+  assert.doesNotMatch(page, /free-bundle-20\.zip/);
+  assert.equal(catalog.bundle.file, undefined);
   const placeholders = new RegExp(['YOUR_', '(?:YOOMONEY_WALLET|TINKOFF_LINK)', '|email-bundle', '\\.zip'].join(''), 'i');
   assert.doesNotMatch(page, placeholders);
 });

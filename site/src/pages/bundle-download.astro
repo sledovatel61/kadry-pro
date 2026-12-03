@@ -1,9 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
 import catalog from '../../content/templates.json';
+/* Страница сохранена, чтобы не оставлять битых внешних ссылок, но ZIP-архива
+   больше нет: документы выдаются по одному в редактируемом DOCX, а ZIP
+   отдавал PDF-версии. Бесплатные ссылки при этом не менялись. */
+const freeItems = catalog.items.filter((item) => item.free);
 ---
-<Base title="Бесплатный архив кадровых шаблонов — Кадры-Про" description="Скачайте архив из 20 бесплатных кадровых шаблонов. Платные документы в архив не входят." page="bundle-download" noindex>
-  <section class="bundle-page container"><p class="eyebrow">Бесплатный архив</p><h1>20 кадровых шаблонов</h1><p class="bundle-lead">Архив содержит только документы, помеченные в каталоге как бесплатные. Платных PDF и архива с платными шаблонами здесь нет.</p><a class="bundle-download" href={catalog.bundle.file} download>Скачать free-bundle-20.zip <span>↓</span></a><p class="bundle-meta">ZIP-архив · 20 PDF · без регистрации и электронной почты</p><a class="bundle-back" href="/shablony.html">← Вернуться к каталогу</a></section>
+<Base title="Бесплатные кадровые шаблоны — Кадры-Про" description="20 бесплатных кадровых шаблонов в редактируемом DOCX: скачивание по одному, без регистрации. Платные документы здесь не выдаются." page="bundle-download" noindex>
+  <section class="bundle-page container"><p class="eyebrow">Бесплатные документы</p><h1>20 шаблонов</h1><p class="bundle-lead">Готового ZIP-архива на сайте больше нет: документы выдаются по одному и в редактируемом DOCX, а не в PDF. Бесплатные ссылки при этом не менялись. Платные документы здесь не выдаются.</p><a class="bundle-download" href="/shablony.html">Открыть каталог и скачать <span>↓</span></a><p class="bundle-meta">{freeItems.length} бесплатных документов · DOCX в Google Drive · без регистрации и электронной почты</p><a class="bundle-back" href="/shablony.html">← Вернуться к каталогу</a></section>
 </Base>
 <style>
   .bundle-page { max-width: 760px; min-height: 62vh; margin-block: 60px; padding: 74px 32px 64px; border: 1px solid var(--border-color,rgba(255,255,255,.15)); border-radius: 26px; color: var(--text-primary,#f2f6fb); background: var(--grad-card,linear-gradient(165deg,rgba(26,39,64,.9),rgba(14,21,36,.97))); box-shadow: inset 0 1px 0 rgba(255,255,255,.1),0 18px 48px rgba(4,8,20,.48); backdrop-filter: blur(12px); }

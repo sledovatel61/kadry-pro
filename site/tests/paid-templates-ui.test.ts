@@ -210,8 +210,10 @@ test('на собранной /shablony.html у всех 44 платных ка�
       assert.equal(link.getAttribute('href'), item.file);
     }
 
-    const bundleZip = doc.querySelector<HTMLAnchorElement>('a[href="/shablony/free-bundle-20.zip"][download]');
-    assert.ok(bundleZip, 'бесплатный архив free-bundle-20.zip должен оставаться доступным');
+    /* PDF-архив изъят: на витрине не должно остаться ни ссылки, ни download
+       на него. Ссылки на 20 бесплатных DOCX при этом сохраняются. */
+    const bundleZip = doc.querySelector<HTMLAnchorElement>('a[href="/shablony/free-bundle-20.zip"]');
+    assert.equal(bundleZip, null, 'ссылки на изъятый PDF-архив быть не должно');
 
     const rawHtml = readFileSync(builtShablonyPath, 'utf8');
     assert.doesNotMatch(rawHtml, /raw\.githubusercontent\.com|ac75af6/i, 'на сайте не должно быть служебных ссылок GitHub');
