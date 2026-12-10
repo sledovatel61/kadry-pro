@@ -31,6 +31,7 @@ import {
   PAID_TEMPLATES_COMMIT,
   PAID_TEMPLATES_REPO,
   FULL_BUNDLE_OFFER,
+  FULL_BUNDLE_DRIVE_URL,
   buildPaidTemplateGithubUrl,
   resolveTemplateNotice,
   DOCX_READY_IDS,
@@ -584,32 +585,26 @@ test('обещание DOCX ограничено подтверждёнными 
     const mail = composeEmail(v.value, 'K-1124-0002', { siteName: 'Кадры-Про' });
     for (const out of [tg, mail.text, mail.html]) {
       assert.doesNotMatch(out, /DOCX из комплекта/i, `package=${pkg}: DOCX не обещаем`);
-      /* В уведомлении не должно быть публичной ссылки на архив: ни .zip,
-         ни имени старого/нового архива, ни вебадреса файла. */
-      assert.doesNotMatch(out, /\.zip|drive\.google\.com\/file|githubusercontent/i, `package=${pkg}: ссылки на архив нет`);
       if (pkg === 'full') {
-        /* Готовый комплект уже лежит в закрытой папке — «соберите заново» нельзя. */
-        assert.doesNotMatch(out, /соберите (комплект|архив)|собрать (комплект|архив)/i, 'для полного набора не предлагаем собирать заново');
-        assert.match(out, /в закрытой папк/i, 'Мария должна знать, где лежит готовый ZIP');
-        assert.match(out, /готов(ый|ому) (ZIP|комплект|проверенн)/i, 'сказано, что комплект уже собран');
-        /* Деньги вперёд: «согласование» оплаты не годится — архив можно отдать
-           до поступления денег. Нужна формулировка «после подтверждения оплаты». */
-        assert.match(out, /после подтверждения оплаты/i, 'оплата должна быть подтверждена, а не «согласована»');
-        assert.doesNotMatch(out, /после согласования оплаты/i, '«согласование» оплаты не гарантирует деньги');
-        /* Доступ Марии к папке не подтверждён: в правах только владелец. */
-        assert.match(out, /только владелец/i, 'Мария должна знать, что доступ к папке может отсутствовать');
-        /* Выдавать доступ ко всей папке нельзя: в ней появятся новые файлы, и
-           покупатель получит их тоже. Разрешён только сам ZIP файлом. */
-        assert.match(out, /Доступ ко всей папке не выдавайте/i, 'нужен явный запрет на шаринг папки');
-        assert.match(out, /файлом/i, 'выдача — только файлом');
+        assert.ok(out.includes(FULL_BUNDLE_DRIVE_URL) || out.includes(FULL_BUNDLE_DRIVE_URL.replace(/&/g, '&amp;')),
+          'ссылка на ZIP должна быть только в уведомлении Марии');
+        assert.match(out, /ZIP полного комплекта для Марии/i);
+        assert.doesNotMatch(out, /ZIP полного комплекта для Марии[^\n]*выше/i,
+          'инструкция не ссылается на расположение ссылки выше');
+        assert.match(out, /после подтверждения оплаты/i);
+        assert.match(out, /отправьте покупателю архив файлом/i);
+        assert.match(out, /не отправляйте покупателю эту ссылку/i);
+        assert.match(out, /Доступ к файлу есть у любого/i, 'не утверждаем, что ссылка секретна');
+        assert.doesNotMatch(out, /DOCX полного комплекта/i, 'ZIP не называем DOCX');
       } else {
+        assert.doesNotMatch(out, /1jIf44QgA6K1IpUi9aDUV2yTMkUd2mDXX/i);
         assert.match(out, /соберите архив вручную/i);
       }
     }
   }
 });
 
-test('полный пакет (package: full): сервер ставит цену 3 500 ₽ и НЕ придумывает ссылку на архив', () => {
+test('полный пакет: ссылка ZIP приходит только в уведомлениях Марии, не клиенту', () => {
   const notice = resolveTemplateNotice({
     id: '02',
     title: 'Подмена цены полного пакета',
@@ -620,6 +615,7 @@ test('полный пакет (package: full): сервер ставит цен�
   assert.equal(notice.price, 3500);
   assert.equal(notice.githubUrl, null);
   assert.equal(notice.filename, null);
+  assert.equal(notice.bundleUrl, FULL_BUNDLE_DRIVE_URL);
 
   const v = validateLead({
     kind: 'template',
@@ -649,19 +645,16 @@ test('полный пакет (package: full): сервер ставит цен�
     assert.match(out, /Полный набор из 64 шаблонов/);
     assert.match(out, /3\D?500\s*₽/);
     assert.doesNotMatch(out, /<b>10\s*₽<\/b>|: 10\s*₽/);
-    // Старый PDF-архив изъят из выдачи: ни ссылки, ни имени файла в уведомлении.
+    // Старые архивы и публичный GitHub не попадают в уведомление.
     assert.doesNotMatch(out, /githubusercontent|email-bundle\.zip|free-bundle-20\.zip/i);
-    assert.match(out, /архива полного пакета \(64 документа\) в GitHub нет/i);
-    // Комплект уже собран: Мария берёт готовый ZIP из закрытой папки и выдаёт вручную.
-    assert.match(out, /в закрытой папк/i);
-    assert.match(out, /скачайте ZIP и отправьте покупателю файлом/i);
     assert.match(out, /после подтверждения оплаты/i);
-    assert.doesNotMatch(out, /после согласования оплаты/i);
-    assert.match(out, /только владелец/i);
-    assert.match(out, /Доступ ко всей папке не выдавайте/i);
-    assert.doesNotMatch(out, /соберите (комплект|архив)|собрать (комплект|архив)/i, 'заново собирать не предлагаем');
-    // Публичной ссылки на архив нет — ни в тексте, ни в разметке письма.
-    assert.doesNotMatch(out, /\.zip|drive\.google\.com\/file|githubusercontent/i);
+    assert.match(out, /отправьте покупателю архив файлом/i);
+    assert.match(out, /не отправляйте покупателю эту ссылку/i);
+    assert.match(out, /Доступ к файлу есть у любого/i);
+    assert.doesNotMatch(out, /DOCX полного комплекта/i);
+    assert.ok(out.includes(FULL_BUNDLE_DRIVE_URL) || out.includes(FULL_BUNDLE_DRIVE_URL.replace(/&/g, '&amp;')));
+    assert.doesNotMatch(out, /только владелец|Доступ ко всей папке не выдавайте/i,
+      'не делаем неподтверждённых утверждений о правах доступа');
   }
 });
 
@@ -732,6 +725,8 @@ test('ссылки Google Drive на платные DOCX № 02–10, 14–31, 3
     const file = resolve(REPO_ROOT, page);
     if (!existsSync(file)) continue;
     const html = readFileSync(file, 'utf8');
+    assert.ok(!html.includes(FULL_BUNDLE_DRIVE_URL.split('id=')[1]),
+      `${page}: ссылка ZIP полного набора не должна попасть в публичную сборку`);
     for (const url of paidLinks) {
       /* В HTML «&» экранирован в «&amp;», поэтому ищем по id файла Drive. */
       const id = url.split('id=')[1];
@@ -799,6 +794,20 @@ test('ссылки Google Drive на платные DOCX № 02–10, 14–31, 3
       }
       assert.doesNotMatch(body, /drive\.google\.com/i, 'в ответе клиенту нет Google Drive');
     }
+
+    const fullPayload = {
+      ...payload,
+      idempotency_key: crypto.randomUUID(),
+      template: { id: null, title: 'Полный комплект', package: 'full', price: 3500 },
+    };
+    const fullResponse = await worker.fetch(new Request(`${ORIGIN.replace('://', '://api.')}/leads`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      body: JSON.stringify(fullPayload),
+    }), env);
+    const fullBody = await fullResponse.text();
+    assert.doesNotMatch(fullBody, /1jIf44QgA6K1IpUi9aDUV2yTMkUd2mDXX|drive\.google\.com/i,
+      'ссылка на ZIP полного набора не возвращается клиенту');
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -14,17 +14,14 @@
  *      из общего каталога по ID.
  *      Цене и произвольным ссылкам из браузера не доверяем.
  *   2. Для всех 64 позиций в уведомление Марии идёт прямая ссылка Google Drive
- *      на редактируемый DOCX (DOCX_DRIVE_LINKS). Ссылка на PDF в фиксированном
- *      коммите публичного GitHub (PAID_TEMPLATES_COMMIT) осталась только
- *      предохранителем для будущих неподтверждённых ID: после удаления
- *      shablony/*.pdf из main она не сломается.
- *   3. Для неизвестного ID (включая бесплатные ID) и для полного пакета
- *      ссылка НЕ формируется: проверенного архива из 64 документов в git нет.
- *      Старый free-bundle-20.zip изъят из выдачи (он отдавал 20 бесплатных
- *      документов в PDF, тогда как сайт выдаёт их же редактируемыми DOCX),
- *      email-bundle.zip из репозитория удалён раньше.
- *   4. Обе ссылки (и Google Drive, и GitHub) предназначены только для Марии и
- *      НИКОГДА не возвращаются покупателю в ответе /leads.
+ *      на редактируемый DOCX (DOCX_DRIVE_LINKS). Она указывает именно на файл
+ *      нужной позиции. Коды ID уже находятся в публичном репозитории, а Drive
+ *      reader-by-link доступен всем, у кого есть ссылка: это не секрет и не
+ *      механизм защиты оплаты.
+ *   3. Для неизвестного ID ссылка на DOCX не формируется. Для полного пакета
+ *      в уведомление Марии добавляется отдельная ссылка на ZIP.
+ *   4. Ссылки не включаются в публичный интерфейс сайта и никогда не
+ *      возвращаются клиенту в ответе /leads.
  */
 import catalog from '../../site/content/templates.json' with { type: 'json' };
 import type { TemplatePackage, TemplateRequest } from './validate.ts';
@@ -115,9 +112,10 @@ export const DOCX_PACKAGE: readonly DocxPackageEntry[] = [
 /**
  * Прямые ссылки Google Drive на редактируемые DOCX для № 01–64.
  *
- * ВАЖНО: это внутренние ссылки для Марии. Они попадают ТОЛЬКО в уведомление
- * (Telegram + письмо) и никогда — в ответ /leads или в разметку сайта: иначе
- * платный документ скачивался бы без оплаты. Проверяется тестом.
+ * Эти ссылки добавляются в уведомления Марии, но не в публичную разметку
+ * сайта или ответы /leads. Ссылки не секретны: ID есть в публичном коде, а
+ * файлы доступны всем, у кого есть Drive URL. Это не механизм оплаты.
+ * Проверяется отдельно от публикации каталога.
  */
 export const DOCX_DRIVE_LINKS: Readonly<Record<string, string>> = {
   '01': 'https://drive.google.com/uc?export=download&id=1kJOeCWe6MjMgFuq1dGzuOXVzKy0t7hPR',
@@ -424,14 +422,14 @@ export const MARIA_FREE_DOCX_HANDOFF_NOTE =
 export const MARIA_LEGACY_PDF_HANDOFF_NOTE =
   'DOCX для этой позиции не подтверждён: в репозитории есть только PDF образца 27.03.2026. Отправьте покупателю проверенный PDF (ссылка выше) и не обещайте редактируемый DOCX, пока комплект не выложен.';
 
-/* Полный комплект уже собран и проверен: он лежит готовым архивом в закрытой
-   папке «Кадры-Про · полный комплект (платно)» в Google Drive. Заново
-   собирать его не нужно и нельзя: сборка вручную — это единственный способ
-   разойтись с проверенным комплектом (64 файла, SHA-256 зафиксирован).
-   Публичной ссылки здесь нет намеренно: архив выдаётся только вручную после
-   подтверждения оплаты, а ссылка из кода утекла бы в логи и шаблоны. */
+/* Общий ZIP полного набора. Ссылка доступна всем, у кого она есть, поэтому
+   включаем её только в уведомления Марии — не в публичные страницы и не в
+   ответы клиенту. */
+export const FULL_BUNDLE_DRIVE_URL =
+  'https://drive.google.com/uc?export=download&id=1jIf44QgA6K1IpUi9aDUV2yTMkUd2mDXX';
+
 export const FULL_BUNDLE_HANDOFF_NOTE =
-  'Комплект уже собран и проверен: готовый ZIP лежит в закрытой папке «Кадры-Про · полный комплект (платно)» в Google Drive. Открывайте её только после подтверждения оплаты: сначала деньги на счёте, потом архив. После подтверждения скачайте ZIP и отправьте покупателю файлом — вложение или ссылка на сам файл. Доступ ко всей папке не выдавайте: он откроет и другие документы, в том числе те, что появятся в ней позже. Заново собирать комплект не нужно, публичную ссылку не давайте. Если папка у вас не открывается, сначала попросите владельца выдать доступ: сейчас в правах папки только владелец.';
+  'После подтверждения оплаты скачайте ZIP полного комплекта по ссылке «ZIP полного комплекта для Марии» и отправьте покупателю архив файлом. Не отправляйте покупателю эту ссылку и не размещайте её на публичном сайте. Доступ к файлу есть у любого, у кого есть ссылка.';
 
 /** Задание для Марии по конкретной заявке на шаблон. */
 export function templateHandoffNote(req: TemplateRequest): string {
@@ -444,9 +442,6 @@ export function templateHandoffNote(req: TemplateRequest): string {
   }
   return hasConfirmedDocx(req.id) ? MARIA_DOCX_HANDOFF_NOTE : MARIA_LEGACY_PDF_HANDOFF_NOTE;
 }
-
-export const FULL_BUNDLE_NO_ARCHIVE_NOTE =
-  'Архива полного пакета (64 документа) в GitHub нет и не будет — ссылка не формируется. Готовый проверенный ZIP лежит в закрытой папке «Кадры-Про · полный комплект (платно)» в Google Drive и выдаётся вручную только после подтверждения оплаты.';
 
 export const UNKNOWN_TEMPLATE_NOTE =
   'ID шаблона не найден в проверенном серверном каталоге платных документов — ссылка не сформирована.';
@@ -464,8 +459,10 @@ export interface ResolvedTemplateNotice {
   filename: string | null;
   /** Прямая ссылка на файл в фиксированном коммите GitHub (только для Марии). */
   githubUrl: string | null;
-  /** Прямая ссылка Google Drive на редактируемый DOCX (№ 01–10, только для Марии). */
+  /** Прямая ссылка Google Drive на редактируемый DOCX (только в уведомлениях Марии). */
   docxUrl: string | null;
+  /** Ссылка на ZIP полного набора (только в уведомлениях Марии; не секретная). */
+  bundleUrl: string | null;
   /** Пояснение к ссылке (или причине её отсутствия) для уведомления Марии. */
   linkNote: string | null;
   /** Существует ли редактируемый DOCX для позиции (комплект № 01–10). */
@@ -483,7 +480,8 @@ export function resolveTemplateNotice(req: TemplateRequest): ResolvedTemplateNot
       filename: null,
       githubUrl: null,
       docxUrl: null,
-      linkNote: FULL_BUNDLE_NO_ARCHIVE_NOTE,
+      bundleUrl: FULL_BUNDLE_DRIVE_URL,
+      linkNote: null,
       docxReady: false,
     };
   }
@@ -497,6 +495,7 @@ export function resolveTemplateNotice(req: TemplateRequest): ResolvedTemplateNot
       filename: null,
       githubUrl: null,
       docxUrl: docxDriveUrl(req.id),
+      bundleUrl: null,
       linkNote: null,
       docxReady: hasConfirmedDocx(req.id),
     };
@@ -513,6 +512,7 @@ export function resolveTemplateNotice(req: TemplateRequest): ResolvedTemplateNot
       filename: null,
       githubUrl: null,
       docxUrl: null,
+      bundleUrl: null,
       linkNote: UNKNOWN_TEMPLATE_NOTE,
       docxReady: false,
     };
@@ -526,6 +526,7 @@ export function resolveTemplateNotice(req: TemplateRequest): ResolvedTemplateNot
     filename: entry.filename,
     githubUrl: buildPaidTemplateGithubUrl(entry),
     docxUrl: docxDriveUrl(entry.id),
+    bundleUrl: null,
     linkNote: DOCX_REFORMED_BATCH_IDS.includes(entry.id)
       ? MARIA_REFORMED_LINK_NOTE
       : MARIA_GITHUB_LINK_NOTE,
