@@ -589,6 +589,8 @@ test('обещание DOCX ограничено подтверждёнными 
         assert.ok(out.includes(FULL_BUNDLE_DRIVE_URL) || out.includes(FULL_BUNDLE_DRIVE_URL.replace(/&/g, '&amp;')),
           'ссылка на ZIP должна быть только в уведомлении Марии');
         assert.match(out, /ZIP полного комплекта для Марии/i);
+        assert.doesNotMatch(out, /ZIP полного комплекта для Марии[^\n]*выше/i,
+          'инструкция не ссылается на расположение ссылки выше');
         assert.match(out, /после подтверждения оплаты/i);
         assert.match(out, /отправьте покупателю архив файлом/i);
         assert.match(out, /не отправляйте покупателю эту ссылку/i);
