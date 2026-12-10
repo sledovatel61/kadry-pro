@@ -123,6 +123,9 @@ export function composeTelegram(lead: LeadPayload, ticket: string, opts: Compose
       resolved.docxUrl
         ? `\n📄 DOCX для покупателя: <a href="${escAttr(resolved.docxUrl)}">скачать с Google Drive</a>\nПрямая ссылка: ${esc(resolved.docxUrl)}`
         : '',
+      resolved.bundleUrl
+        ? `\n📦 ZIP полного комплекта для Марии: <a href="${escAttr(resolved.bundleUrl)}">скачать ZIP</a>\nПрямая ссылка: ${esc(resolved.bundleUrl)}`
+        : '',
       resolved.githubUrl && resolved.filename
         ? `\nФайл для Марии: <a href="${escAttr(resolved.githubUrl)}">${esc(resolved.filename)}</a>\nПрямая ссылка: ${esc(resolved.githubUrl)}`
         : '',

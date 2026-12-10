@@ -149,6 +149,10 @@ export function composeEmail(lead: LeadPayload, ticket: string, opts: EmailOpts)
       textFileLines.push('');
       textFileLines.push(`DOCX для покупателя (Google Drive): ${templateNotice.docxUrl}`);
     }
+    if (templateNotice.bundleUrl) {
+      textFileLines.push('');
+      textFileLines.push(`ZIP полного комплекта для Марии: ${templateNotice.bundleUrl}`);
+    }
     if (templateNotice.githubUrl && templateNotice.filename) {
       textFileLines.push('');
       textFileLines.push(`Файл для Марии (${templateNotice.filename}): ${templateNotice.githubUrl}`);
@@ -180,6 +184,20 @@ export function composeEmail(lead: LeadPayload, ticket: string, opts: EmailOpts)
           </a>
         </div>
         <div style="font-size:12px;color:#9aa59d;word-break:break-all">${escHtml(templateNotice.docxUrl)}</div>
+      </div>
+    </td></tr>`
+    : '';
+
+  const htmlBundleBlock = templateNotice?.bundleUrl
+    ? `<tr><td style="padding:10px 24px 0">
+      <div style="padding:14px 16px;border-radius:10px;background:#181729;border:1px solid #51458a">
+        <div style="font-size:13px;font-weight:700;color:#c4b5fd;margin-bottom:6px">ZIP полного комплекта для Марии</div>
+        <div style="margin-bottom:8px">
+          <a href="${escHtml(templateNotice.bundleUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:9px 14px;border-radius:8px;background:#6d28d9;color:#fff;text-decoration:none;font-weight:700;font-size:14px">
+            Скачать ZIP
+          </a>
+        </div>
+        <div style="font-size:12px;color:#c4b5fd;word-break:break-all">${escHtml(templateNotice.bundleUrl)}</div>
       </div>
     </td></tr>`
     : '';
@@ -226,6 +244,7 @@ export function composeEmail(lead: LeadPayload, ticket: string, opts: EmailOpts)
       </table>
     </td></tr>
     ${htmlDocxBlock}
+    ${htmlBundleBlock}
     ${htmlFileBlock}
     <tr><td style="padding:14px 24px 22px">
       <a href="tel:${escHtml(lead.phone)}" style="display:inline-block;padding:11px 18px;border-radius:10px;background:#4ade80;color:#0a0a0a;text-decoration:none;font-weight:700">

@@ -133,6 +133,7 @@ test('неизвестный код не роняет заявку и не пе�
     const lead = (result as { ok: true; value: LeadPayload }).value;
     assert.equal(lead.request_type, undefined, `неизвестный код «${bad}» не сохраняется`);
     assert.equal(telegramRequestType(lead), null, 'строки «Тип обращения» нет');
+    assert.equal(emailRequestType(lead), null, 'в письме тоже нет сырой/неизвестной подписи');
   }
 });
 
@@ -156,11 +157,17 @@ test('тип обращения не влияет на услугу: templates �
   assert.match(text, /Тип обращения: Срочный вопрос/, 'и тип — своей');
 });
 
-test('услуга templates сохраняется и без типа обращения', () => {
-  const lead = accepted({ service: 'templates' });
+test('общий вопрос про templates не получает выдуманный ID шаблона', () => {
+  const lead = accepted({ service: 'templates', message: 'Нужен совет по набору документов' });
   assert.equal(lead.service, 'templates');
   assert.equal(lead.request_type, undefined);
-  assert.match(composeTelegram(lead, 'K-42', TG_OPTS), /Услуга: templates/);
+  const telegram = composeTelegram(lead, 'K-42', TG_OPTS);
+  const email = composeEmail(lead, 'K-42', MAIL_OPTS);
+  for (const out of [telegram, email.text, email.html]) {
+    assert.match(out, /templates/);
+    assert.match(out, /Нужен совет по набору документов/);
+    assert.doesNotMatch(out, /\bШаблон:|\bID\s*:/i, 'общий вопрос остаётся консультацией, не заявкой на конкретный шаблон');
+  }
 });
 
 test('вид заявки не подменяется типом обращения', () => {
